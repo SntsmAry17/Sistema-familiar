@@ -8,6 +8,12 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { ProfilePage } from './features/dashboard/ProfilePage';
 import { WorkspaceRoute } from './features/workspaces/WorkspaceRoute';
 import { StorePage } from './features/store/StorePage';
+import { CatalogPage } from './features/store/CatalogPage';
+import { ProductFormPage } from './features/store/ProductFormPage';
+import { ProductDetailPage } from './features/store/ProductDetailPage';
+import { StockEntryPage } from './features/store/StockEntryPage';
+import { CategoriesPage } from './features/store/CategoriesPage';
+import { HistoryPage } from './features/store/HistoryPage';
 import { FamilyPage } from './features/family/FamilyPage';
 import { PersonalPage } from './features/personal/PersonalPage';
 
@@ -26,6 +32,13 @@ export default function App() {
 
             <Route path="/app/tienda" element={<WorkspaceRoute type="store" />}>
               <Route index element={<StorePage />} />
+              <Route path="catalogo" element={<CatalogPage />} />
+              <Route path="catalogo/nuevo" element={<ProductFormPage />} />
+              <Route path="catalogo/:id" element={<ProductDetailPage />} />
+              <Route path="catalogo/:id/editar" element={<ProductFormPage />} />
+              <Route path="existencias" element={<StockEntryPage />} />
+              <Route path="categorias" element={<CategoriesPage />} />
+              <Route path="historial" element={<HistoryPage />} />
             </Route>
             <Route path="/app/familia" element={<WorkspaceRoute type="family" />}>
               <Route index element={<FamilyPage />} />
