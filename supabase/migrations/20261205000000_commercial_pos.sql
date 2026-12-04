@@ -209,6 +209,7 @@ create table public.sale_items (
   returned_quantity numeric(20, 6) not null default 0 check (returned_quantity >= 0),
   movement_id uuid references public.inventory_movements(id) on delete set null,
   created_at timestamptz not null default now(),
+  unique (workspace_id, id),
   foreign key (workspace_id, sale_id)
     references public.sales(workspace_id, id) on delete cascade,
   foreign key (workspace_id, product_id)
@@ -270,6 +271,7 @@ create table public.debt_payments (
   amount numeric(14, 2) not null check (amount > 0),
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
+  unique (workspace_id, id),
   foreign key (workspace_id, debt_id)
     references public.customer_debts(workspace_id, id),
   foreign key (workspace_id, cash_account_id)
@@ -289,6 +291,7 @@ create table public.sale_returns (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   operation_id uuid references public.inventory_operations(id) on delete set null,
+  unique (workspace_id, id),
   foreign key (workspace_id, sale_id)
     references public.sales(workspace_id, id)
 );
@@ -304,8 +307,8 @@ create table public.sale_return_items (
   movement_id uuid references public.inventory_movements(id) on delete set null,
   foreign key (workspace_id, return_id)
     references public.sale_returns(workspace_id, id) on delete cascade,
-  foreign key (sale_item_id)
-    references public.sale_items(id)
+  foreign key (workspace_id, sale_item_id)
+    references public.sale_items(workspace_id, id)
 );
 
 create table public.sale_refunds (
