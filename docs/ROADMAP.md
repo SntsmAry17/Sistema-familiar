@@ -5,7 +5,8 @@
 | 1 | Fundamentos: arquitectura, autenticación, perfiles, espacios, membresías, roles, RLS, navegación, pruebas y documentación | Completada localmente |
 | 2 | Catálogo, categorías, unidades base, presentaciones, conversiones, precios independientes, códigos de barras, costes, existencias, entradas rápidas, consumos, pérdidas, conteos, búsqueda e historial | Implementada; pendiente pruebas reales de RLS/concurrencia |
 | 3.1 | Cajas físicas, fondos separados, fondo para distribuidores, transferencias internas, entradas, salidas, apertura y estructura de conciliación | Implementada; pendiente aplicar migración y pruebas reales |
-| 3.2 | Punto de venta: carrito, cobros, recibos, búsqueda rápida, ventas simultáneas, inventario automático, devoluciones y cierre | Implementada; pendiente aplicar migración, escáner e impresora reales |
+| 3.2 | Punto de venta: carrito, cobros, recibos, búsqueda rápida, ventas simultáneas, inventario automático, devoluciones y cierre | Implementada; migración aplicada, pendiente escáner e impresora reales |
+| 3.3 | Rediseño integral de interfaz: layout persistente, sistema visual, panel comercial, POS reorganizado, tarjetas desde producto, caja simplificada y agenda | Implementada; pendiente aprobación visual y migración `display_name` |
 | 4 | Proveedores, compras, recepción individual/múltiple, reposiciones, pagos desde fondos y cuentas pendientes | Pendiente |
 | 5 | Contabilidad comercial y servicios digitales: ganancias, gastos, reinversión, flujo, retiros y recargas telefónicas | Pendiente |
 | 6 | Estadísticas comerciales: períodos, productos más vendidos, rentabilidad, transacciones y horarios | Pendiente |
@@ -17,11 +18,12 @@
 
 ## Condiciones para avanzar a la Fase 4
 
-1. Aplicar `20261205000000_commercial_pos.sql` en Supabase después de las migraciones anteriores.
-2. Crear una caja de ventas, abrir sesión y registrar una venta ficticia.
+1. Aplicar `20261206000000_pos_tile_display_names.sql` en Supabase (`20261205000000_commercial_pos.sql` ya está aplicada).
+2. Obtener aprobación visual del rediseño.
+3. Crear una caja de ventas, abrir sesión y registrar una venta ficticia.
 3. Verificar descuento de inventario, cambio, saldo pendiente, devolución y cobro de fiado.
 4. Probar dos ventas simultáneas y confirmar que el stock nunca quede negativo.
 5. Verificar RLS real para `store_admin`, `store_manager` y `store_cashier`.
 6. Probar escáner USB/Bluetooth e impresora reales.
 7. Revisar la conciliación de apertura/cierre con efectivo contado.
-8. Definir proveedores, comprobantes y reglas de pago antes de programar compras.
+9. Definir proveedores, comprobantes y reglas de pago antes de programar compras.

@@ -2,10 +2,12 @@
 
 ## Estado actual
 
-- Rama de trabajo: `feature/phase-02-inventory`.
-- Fase actual: Fase 3, caja y punto de venta.
-- Estado: implementación local completada; typecheck, pruebas unitarias y build pasan.
-- Pendiente crítico: aplicar `20261205000000_commercial_pos.sql` en Supabase y verificar RLS/RPC/concurrencia, escáner e impresión antes de datos reales.
+- Rama de trabajo: `feature/phase-03-pos`.
+- Fase actual: Fase 3.3, rediseño integral de interfaz y experiencia de usuario.
+- Estado: rediseño local implementado; typecheck, pruebas unitarias y build pasan.
+- Migración ya aplicada: `20261205000000_commercial_pos.sql`.
+- Pendiente crítico: aplicar `20261206000000_pos_tile_display_names.sql` en Supabase para habilitar el nombre corto de tarjetas configurado desde el producto.
+- Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
 
 ## Funcionalidades completadas
 
@@ -53,17 +55,36 @@
 - Solicitudes de productos para códigos desconocidos.
 - Idempotencia reutilizando `inventory_operations`.
 
+### Fase 3.3 — Rediseño de interfaz
+
+- Layout de aplicación de ancho completo con encabezado compacto y menú pegado al extremo izquierdo.
+- `StoreShell` persistente entre rutas comerciales; el menú conserva desplazamiento, grupos abiertos y estado contraído.
+- Sistema visual compartido basado en fondo gris claro, tarjetas blancas, bordes sutiles, color principal verde petróleo y Lucide Icons.
+- Navegación reorganizada en General, Inventario, Caja y fondos, Ventas, Agenda y Módulos futuros.
+- Panel de la tienda enfocado en la jornada: estado de caja, nueva venta, resumen, pendientes y accesos compactos.
+- Punto de venta dividido entre búsqueda/tarjetas y ticket persistente, con modos Nueva venta, Cobrar fiado y Devolución.
+- Organización interna de tarjetas con pestañas, flechas de posición, visibilidad, formas y orden alfabético/personalizado.
+- Configuración de tarjeta rápida integrada en el formulario del producto, con vista previa y nombre corto.
+- Catálogo reorganizado como lista densa con filtros compactos y acciones contextuales.
+- Formulario de producto dividido en secciones comprensibles.
+- Caja y fondos simplificada con cuentas destacadas, estado de sesión y operaciones en modales.
+- Clientes, cuentas pendientes, devoluciones e historiales reorganizados sin eliminar datos ni permisos.
+- Agenda comercial presentada como vista operativa con prioridades y acceso a las solicitudes existentes.
+- Familia y Personal muestran estados de preparación sin simular funcionalidades todavía inexistentes.
+
 ## Archivos importantes
 
 - `supabase/migrations/20261203000000_foundation.sql`
 - `supabase/migrations/20261204000000_inventory.sql`
 - `supabase/migrations/20261205000000_commercial_pos.sql`
+- `supabase/migrations/20261206000000_pos_tile_display_names.sql`
 - `src/services/inventoryService.ts`
 - `src/services/commercialService.ts`
 - `src/lib/inventory.ts`
 - `src/lib/pos.ts`
 - `src/types/inventory.ts`
 - `src/types/commercial.ts`
+- `src/features/workspaces/WorkspaceRoute.tsx`
 - `src/features/store/StoreShell.tsx`
 - `src/features/store/StoreNav.tsx`
 - `src/features/store/ScannerContext.tsx`
@@ -115,6 +136,13 @@
 - La confirmación de venta redondea cada línea a dos decimales igual que PostgreSQL.
 - Los movimientos de apertura/cierre se registran como ajustes auditables sin alterar el esperado guardado.
 - Las ventas y devoluciones bloquean producto/inventario dentro de una transacción para evitar stock negativo.
+- El rediseño usa componentes y clases compartidas de `src/styles/global.css`; las pantallas futuras deben reutilizarlos antes de crear estilos locales.
+- Lucide Icons es la iconografía principal; no se usan emojis como iconos operativos.
+- El menú se contrae a iconos en escritorio/tablet y se convierte en panel superpuesto en pantallas estrechas.
+- Las tarjetas rápidas no se generan automáticamente para todo el catálogo; se configuran voluntariamente desde el producto.
+- El nombre corto de tarjeta se guarda en `product_pos_tiles.display_name`; cuando la migración pendiente no esté aplicada, el POS sigue usando el nombre del producto/presentación.
+- El orden “Más vendidos” usa frecuencia de aparición en tickets de los últimos 30 días, no cantidades físicas; excluye ventas completamente devueltas y líneas totalmente devueltas.
+- Las ventas con caja cerrada no se registran sobre sesiones cerradas; la apertura de una sesión adicional debe confirmarse desde Caja y fondos.
 
 ## Configuración externa necesaria
 
@@ -123,10 +151,11 @@
 3. Aplicar `20261204000000_inventory.sql`.
 4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
 5. Verificar que `inventory_units` contenga las unidades predefinidas.
-6. Aplicar `20261205000000_commercial_pos.sql`.
-7. Crear una cuenta de caja de ventas y abrir una sesión.
-8. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
-9. Probar roles `store_admin`, `store_manager` y `store_cashier`.
+6. Aplicar `20261205000000_commercial_pos.sql` (ya aplicada).
+7. Aplicar `20261206000000_pos_tile_display_names.sql`.
+8. Crear una cuenta de caja de ventas y abrir una sesión.
+9. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
+10. Probar roles `store_admin`, `store_manager` y `store_cashier`.
 
 ## Pruebas realizadas
 
@@ -136,7 +165,8 @@
 
 ## Pruebas pendientes
 
-- Aplicar la migración de Fase 3 en PostgreSQL real.
+- Aplicar `20261206000000_pos_tile_display_names.sql` en PostgreSQL real.
+- Aprobación visual del propietario en las resoluciones objetivo.
 - RLS con usuarios ficticios.
 - RPC de catálogo, inventario, caja, venta, devolución y fiado con datos reales de prueba.
 - Concurrencia e idempotencia reales de ventas y movimientos.
@@ -148,17 +178,21 @@
 
 ## Problemas conocidos
 
-- La migración de Fase 3 no fue ejecutada contra una base real; puede requerir ajustes SQL.
+- La migración de Fase 3 ya fue aplicada; la migración `20261206000000_pos_tile_display_names.sql` sigue pendiente.
 - La detección del escáner por velocidad/prefijo debe validarse con el modelo físico real.
 - Los reembolsos registrados actualmente son en efectivo; no hay reversa a tarjeta o transferencia.
 - `store_manager` actualmente tiene los mismos permisos de costes que `store_admin`; puede subdividirse después.
 - El historial muestra ID de usuario abreviado porque `profiles` solo expone el perfil propio.
 - No hay gestión visual de usuarios ni asignación de roles.
 - El filtro por estado de stock se aplica en cliente dentro de la página solicitada.
+- La organización de tarjetas usa controles accesibles de flecha; arrastrar y soltar queda como mejora posterior.
+- La apertura de una sesión adicional fuera del horario habitual existe como operación segura, pero debe iniciarse desde Caja y fondos; falta un aviso con acceso directo dentro del POS.
+- Distribuidores, contabilidad y estadísticas son accesos informativos, no módulos implementados.
+- Familia y Personal conservan solo identidad visual y acceso; sus finanzas no están implementadas.
 
 ## Siguiente fase recomendada
 
-No iniciar Fase 4 hasta aplicar la migración de Fase 3 y verificar ventas, caja, RLS, concurrencia, escáner e impresión en Supabase de prueba.
+No iniciar Fase 4 hasta obtener aprobación visual del rediseño, aplicar la migración `20261206000000_pos_tile_display_names.sql` y verificar ventas, caja, RLS, concurrencia, escáner e impresión en Supabase de prueba.
 
 Luego implementar Fase 4:
 

@@ -7,6 +7,7 @@ import {
   fetchCashSessions,
   fetchCustomers,
   fetchDebts,
+  saveCustomer,
 } from '../../services/commercialService';
 import { readableError } from '../../services/inventoryService';
 import type { CashSessionWithAccount, Customer, CustomerDebt } from '../../types';
@@ -20,6 +21,10 @@ export function DebtsPage() {
   const [sessions, setSessions] = useState<CashSessionWithAccount[]>([]);
   const [sessionId, setSessionId] = useState('');
   const [debtId, setDebtId] = useState('');
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [newCustomerName, setNewCustomerName] = useState('');
+  const [newCustomerPhone, setNewCustomerPhone] = useState('');
   const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +57,24 @@ export function DebtsPage() {
   useEffect(() => { void load(); }, [load]);
 
   const customerById = new Map(customers.map((customer) => [customer.id, customer]));
+  const normalizedSearch = customerSearch.trim().toLowerCase();
+  const filteredCustomers = customers.filter((customer) => !normalizedSearch || customer.name.toLowerCase().includes(normalizedSearch) || customer.phone?.includes(normalizedSearch));
+  const filteredDebts = debts.filter((debt) => !customerId || debt.customer_id === customerId);
   const selectedDebt = debts.find((debt) => debt.id === debtId);
+
+  const createCustomer = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      await saveCustomer({ workspace_id: workspace.id, name: newCustomerName, phone: newCustomerPhone });
+      setNotice('Cliente registrado.');
+      setNewCustomerName('');
+      setNewCustomerPhone('');
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -93,16 +115,31 @@ export function DebtsPage() {
             <Card>
               <h3>Registrar cobro</h3>
               <form onSubmit={submit}>
-                <Field label="Cuenta pendiente" htmlFor="debt"><select id="debt" value={debtId} onChange={(event) => setDebtId(event.target.value)} required>{debts.map((debt) => <option key={debt.id} value={debt.id}>{customerById.get(debt.customer_id)?.name ?? 'Cliente'} · {formatMoney(debt.remaining_amount)}</option>)}</select></Field>
+                <Field label="Buscar cliente" htmlFor="debt-customer-search"><input id="debt-customer-search" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Nombre o teléfono" /></Field>
+                <Field label="Cliente" htmlFor="debt-customer">
+                  <select id="debt-customer" value={customerId} onChange={(event) => { const nextCustomer = event.target.value; setCustomerId(nextCustomer); const nextDebt = debts.find((debt) => debt.customer_id === nextCustomer); setDebtId(nextDebt?.id ?? ''); }}>
+                    <option value="">Todos los clientes</option>
+                    {filteredCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+                  </select>
+                </Field>
+                <Field label="Cuenta pendiente" htmlFor="debt"><select id="debt" value={debtId} onChange={(event) => setDebtId(event.target.value)} required>{filteredDebts.map((debt) => <option key={debt.id} value={debt.id}>{customerById.get(debt.customer_id)?.name ?? 'Cliente'} · {formatMoney(debt.remaining_amount)}</option>)}</select></Field>
                 <Field label="Caja receptora" htmlFor="cash-session"><select id="cash-session" value={sessionId} onChange={(event) => setSessionId(event.target.value)} required>{sessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name ?? 'Caja'}</option>)}</select></Field>
                 <Field label="Monto" htmlFor="debt-amount"><input id="debt-amount" type="number" min="0.01" max={selectedDebt?.remaining_amount} step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required /></Field>
                 <Button type="submit" disabled={!selectedDebt || sessions.length === 0}>Cobrar</Button>
               </form>
+              <details className="filter-panel compact-form">
+                <summary>Registrar cliente nuevo</summary>
+                <form onSubmit={createCustomer}>
+                  <Field label="Nombre" htmlFor="new-customer-name"><input id="new-customer-name" value={newCustomerName} onChange={(event) => setNewCustomerName(event.target.value)} required /></Field>
+                  <Field label="Teléfono" htmlFor="new-customer-phone"><input id="new-customer-phone" value={newCustomerPhone} onChange={(event) => setNewCustomerPhone(event.target.value)} /></Field>
+                  <Button type="submit" variant="secondary">Guardar cliente</Button>
+                </form>
+              </details>
             </Card>
             <Card>
               <h3>Cuentas pendientes</h3>
               <ul className="entity-list">
-                {debts.map((debt) => <li key={debt.id}><div><strong>{customerById.get(debt.customer_id)?.name ?? 'Cliente'}</strong><span>Venta relacionada: {debt.sale_id.slice(0, 8)}</span></div><span className="badge">{formatMoney(debt.remaining_amount)}</span></li>)}
+                {filteredDebts.map((debt) => <li key={debt.id}><div><strong>{customerById.get(debt.customer_id)?.name ?? 'Cliente'}</strong><span>Venta relacionada: {debt.sale_id.slice(0, 8)}</span></div><span className="badge">{formatMoney(debt.remaining_amount)}</span></li>)}
                 {debts.length === 0 ? <li><div><strong>Sin cuentas pendientes</strong></div></li> : null}
               </ul>
             </Card>

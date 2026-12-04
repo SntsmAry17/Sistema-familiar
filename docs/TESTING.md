@@ -18,10 +18,11 @@ npm run preview
 | `npm run test:run` | 30 pruebas aprobadas en 6 archivos |
 | `npm run build` | Correcto con Vite 6.4.6 |
 | `npm audit` | 0 vulnerabilidades reportadas |
-| Pruebas RLS/integridad reales | Pendientes: falta aplicar la migración de Fase 3 |
+| Pruebas RLS/integridad reales | Pendientes; Fase 3 aplicada, falta `20261206000000_pos_tile_display_names.sql` |
 | Escáner físico USB/Bluetooth | Pendiente de dispositivo real |
 | Impresora física | Pendiente de dispositivo real |
 | Reconocimiento de voz real | Pendiente de navegador y micrófono reales |
+| Aprobación visual multidispositivo | Pendiente de revisión del propietario |
 
 ## Pruebas implementadas
 
@@ -130,6 +131,8 @@ npm run preview
 - Carrito conservado ante errores, navegación y recarga.
 - Escáner físico real desde panel, POS, inventario y formularios contextuales.
 - Menú lateral expandido, contraído, grupos, persistencia y responsive.
+- Panel comercial, POS, catálogo, formulario, caja, agenda y modos de operación en resoluciones de escritorio, tablet y teléfono.
+- Organización interna de tarjetas y configuración desde el formulario del producto.
 - Impresora física y retorno del enfoque.
 - Micrófono, permiso rechazado, cancelación y navegadores incompatibles.
 - Paginación, filtros y responsive.
@@ -139,7 +142,7 @@ npm run preview
 
 ## Limitaciones
 
-- Las migraciones de inventario y punto de venta fueron revisadas estáticamente; la de Fase 3 todavía no se aplicó a PostgreSQL real.
+- Las migraciones de inventario y punto de venta fueron aplicadas; `20261206000000_pos_tile_display_names.sql` está revisada estáticamente pero pendiente de ejecución real.
 - Las funciones RPC deben probarse contra Supabase antes de cargar datos reales.
 - No se generaron datos comerciales reales ni ficticios masivos.
 - Las pruebas físicas de escáner e impresora quedan pendientes por falta de hardware.

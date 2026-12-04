@@ -9,6 +9,7 @@ Las migraciones se encuentran en:
 - `supabase/migrations/20261203000000_foundation.sql`
 - `supabase/migrations/20261204000000_inventory.sql`
 - `supabase/migrations/20261205000000_commercial_pos.sql`
+- `supabase/migrations/20261206000000_pos_tile_display_names.sql`
 
 El procedimiento controlado de inicialización se encuentra en:
 
@@ -212,7 +213,7 @@ La migración `supabase/migrations/20261205000000_commercial_pos.sql` añade:
 
 | Tabla | Propósito |
 |---|---|
-| `product_pos_tiles` | Tarjetas rápidas del POS por producto/presentación, página y orden |
+| `product_pos_tiles` | Tarjetas rápidas del POS por producto/presentación, página, orden, apariencia y nombre corto |
 | `product_requests` | Códigos o productos solicitados durante ventas |
 | `customers` | Clientes mínimos para ventas a crédito |
 | `cash_accounts` | Caja, fondo de distribuidores, reservas, banco y cuentas configurables |
@@ -228,6 +229,8 @@ La migración `supabase/migrations/20261205000000_commercial_pos.sql` añade:
 | `cash_movements` | Auditoría de saldos, ventas, retiros, transferencias y ajustes |
 
 También añade `pos_icon_key`, `pos_color_key` y `pos_shape` a `products`, `sale_id` a `inventory_movements` y los tipos de movimiento `sale`/`sale_return`.
+
+La migración `supabase/migrations/20261206000000_pos_tile_display_names.sql` añade `product_pos_tiles.display_name` para guardar el nombre corto configurado desde el formulario del producto. Si no está aplicada, la interfaz conserva las tarjetas existentes y usa el nombre estándar del producto/presentación.
 
 ### Reglas principales
 

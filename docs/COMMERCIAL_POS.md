@@ -13,6 +13,7 @@ La Fase 3 añade la primera versión operativa del punto de venta:
 - Devoluciones que restauran inventario y reducen deuda o efectivo.
 - Impresión/reimpresión del último ticket.
 - Menú lateral colapsable, persistente, responsive y filtrado por permisos.
+- Interfaz rediseñada en Fase 3.3 con layout de ancho completo, sistema visual compartido y tarjetas configurables desde el producto.
 - Captura global del escáner dentro del espacio Tienda.
 - Solicitudes de productos para códigos desconocidos.
 
@@ -23,12 +24,14 @@ La Fase 3 añade la primera versión operativa del punto de venta:
 3. Crear al menos una cuenta de tipo `Caja de ventas`.
 4. Registrar su saldo físico inicial.
 5. Abrir una sesión con el fondo real contado.
-6. Ir a `Tarjetas del POS` para elegir productos, presentaciones, página, orden, icono, color y forma.
+6. Aplicar `supabase/migrations/20261206000000_pos_tile_display_names.sql` para habilitar nombres cortos de tarjeta.
+7. Configurar tarjetas desde `Inventario → Catálogo → producto → Editar`, activando `Mostrar como tarjeta rápida` dentro del formulario.
 
 Sin una sesión abierta el punto de venta no confirma ventas. Un código escaneado antes de abrir caja queda retenido para procesarlo después.
 
 ## Uso del punto de venta
 
+- El punto de venta ofrece tres modos: Nueva venta, Cobrar fiado y Devolución.
 - La izquierda muestra búsqueda y tarjetas rápidas.
 - La derecha muestra el ticket activo, cantidades, precios, pagos, cambio y saldo.
 - Un clic en una tarjeta agrega una unidad de la presentación configurada.
@@ -39,12 +42,14 @@ Sin una sesión abierta el punto de venta no confirma ventas. Un código escanea
 - Después de una venta exitosa se limpia el carrito y queda disponible la impresión del último ticket.
 - Un saldo pendiente exige cliente.
 - El pago en efectivo siempre se registra en la cuenta de la sesión. Otros métodos pueden asociarse opcionalmente a una cuenta interna.
+- **Organizar tarjetas** activa un modo interno para reordenar, mover de pestaña, mostrar/ocultar y ajustar apariencia sin entrar a cada producto.
+- El orden alfabético, personalizado, favoritos locales y más vendidos está implementado. “Más vendidos” cuenta apariciones en tickets de los últimos 30 días, excluye ventas devueltas por completo y descuenta líneas totalmente devueltas.
 
 Los cajeros pueden vender, pero no cambiar precios excepcionales. Solo `store_admin` y `store_manager` pueden autorizar un precio distinto del precio de la presentación.
 
 ## Escáner de códigos
 
-El escáner debe funcionar como teclado USB o Bluetooth. La configuración se encuentra al final del menú lateral:
+El escáner debe funcionar como teclado USB o Bluetooth. La configuración se encuentra al final del menú lateral (o dentro del panel superpuesto en pantallas estrechas):
 
 - Activación/desactivación de captura global.
 - Prefijo opcional.
@@ -70,6 +75,7 @@ La detección por velocidad no es una garantía universal. No se declara compati
 - Una devolución reduce primero la deuda pendiente de esa venta; el resto se devuelve en efectivo desde una sesión abierta.
 - Un cobro de fiado exige una sesión abierta y entra a su cuenta.
 - La versión actual procesa reembolsos monetarios en efectivo. Reembolsos a tarjeta/transferencia deben definirse en una fase posterior.
+- Si la caja está cerrada, la interfaz indica que debe abrirse una sesión desde Caja y fondos. Una sesión adicional fuera del horario habitual debe abrirse explícitamente, con su propio fondo, historial y cierre; no se escribe sobre una sesión cerrada.
 
 ## Integridad
 

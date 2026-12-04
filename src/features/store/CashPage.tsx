@@ -17,7 +17,17 @@ import type { CashAccount, CashAccountType, CashMovement, CashSessionWithAccount
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { StoreShell } from './StoreShell';
 
-export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean }) {
+type CashOperation = 'create' | 'open' | 'close' | 'movement';
+
+export function CashPage({
+  movementsOnly = false,
+  initialOperation = null,
+  initialMovementKind = 'manual_in',
+}: {
+  movementsOnly?: boolean;
+  initialOperation?: CashOperation | null;
+  initialMovementKind?: 'manual_in' | 'manual_out' | 'transfer';
+}) {
   const { workspace, role } = useWorkspaceOutletContext();
   const canManage = canManageCash(role);
   const [accounts, setAccounts] = useState<CashAccount[]>([]);
@@ -33,11 +43,12 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
   const [openingAmount, setOpeningAmount] = useState('0');
   const [closeSessionId, setCloseSessionId] = useState('');
   const [countedAmount, setCountedAmount] = useState('');
-  const [movementKind, setMovementKind] = useState<'manual_in' | 'manual_out' | 'transfer'>('manual_in');
+  const [movementKind, setMovementKind] = useState<'manual_in' | 'manual_out' | 'transfer'>(initialMovementKind);
   const [sourceAccountId, setSourceAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
   const [movementAmount, setMovementAmount] = useState('');
   const [movementReason, setMovementReason] = useState('');
+  const [operation, setOperation] = useState<CashOperation | null>(initialOperation);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -69,19 +80,16 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
   useEffect(() => { void load(); }, [load]);
 
   const openSessions = sessions.filter((session) => session.status === 'open');
+  const openSessionByAccount = new Map(openSessions.map((session) => [session.cash_account_id, session]));
 
   const createAccount = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     try {
-      await saveCashAccount({
-        workspace_id: workspace.id,
-        name: accountName,
-        account_type: accountType,
-        current_balance: Number(accountBalance || 0),
-      });
+      await saveCashAccount({ workspace_id: workspace.id, name: accountName, account_type: accountType, current_balance: Number(accountBalance || 0) });
       setAccountName('');
       setAccountBalance('0');
+      setOperation(null);
       setNotice('Cuenta creada.');
       await load();
     } catch (err) {
@@ -100,6 +108,7 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
         idempotency_key: newIdempotencyKey(),
       });
       setCloseSessionId(result.cash_session_id);
+      setOperation(null);
       setNotice('Sesión de caja abierta.');
       await load();
     } catch (err) {
@@ -117,6 +126,7 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
         counted_amount: Number(countedAmount || 0),
         idempotency_key: newIdempotencyKey(),
       });
+      setOperation(null);
       setNotice(`Caja cerrada. Diferencia: ${formatMoney(result.difference_amount)}.`);
       setCountedAmount('');
       await load();
@@ -140,6 +150,7 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
       });
       setMovementAmount('');
       setMovementReason('');
+      setOperation(null);
       setNotice('Movimiento de fondos registrado.');
       await load();
     } catch (err) {
@@ -155,8 +166,14 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
         <header className="page-heading">
           <div>
             <p className="eyebrow">Caja y fondos</p>
-            <h2>{movementsOnly ? 'Movimientos de efectivo' : 'Estado de caja'}</h2>
-            <p className="muted">Cuentas separadas, sesiones abiertas, transferencias y conciliación.</p>
+            <h2>{movementsOnly ? 'Movimientos de efectivo' : 'Resumen de cuentas'}</h2>
+            <p className="muted">Cuentas separadas, apertura diaria, arqueo y transferencias.</p>
+          </div>
+          <div className="cash-actions">
+            {canManage ? <Button variant="secondary" onClick={() => setOperation('create')}>Crear cuenta</Button> : null}
+            <Button variant="secondary" disabled={accounts.length === 0} onClick={() => setOperation('open')}>Abrir caja</Button>
+            {canManage ? <Button variant="secondary" disabled={accounts.length === 0} onClick={() => setOperation('movement')}>Entradas y retiros</Button> : null}
+            <Button disabled={openSessions.length === 0} onClick={() => setOperation('close')}>Arqueo y cierre</Button>
           </div>
         </header>
 
@@ -168,75 +185,40 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
 
         {!loading ? (
           <>
-            <section className="summary-grid">
-              {accounts.map((account) => (
-                <Card key={account.id}>
-                  <span className="summary-value">{formatMoney(account.current_balance)}</span>
-                  <span className="summary-label">{account.name}</span>
-                  <span className="badge">{CASH_ACCOUNT_LABELS[account.account_type]}</span>
+            <section className="cash-account-grid" aria-label="Cuentas de efectivo">
+              {accounts.map((account) => {
+                const session = openSessionByAccount.get(account.id);
+                return (
+                  <Card key={account.id} className="cash-account-card">
+                    <div className="pos-section-heading">
+                      <h3>{account.name}</h3>
+                      <span className={`badge ${session ? 'stock-available' : ''}`}>{session ? 'Abierta' : 'Cerrada'}</span>
+                    </div>
+                    <span className="summary-value">{formatMoney(account.current_balance)}</span>
+                    <span className="summary-label">{CASH_ACCOUNT_LABELS[account.account_type]}</span>
+                    {session ? <p className="muted">Fondo inicial {formatMoney(session.opening_amount)} · esperado {formatMoney(session.expected_amount ?? account.current_balance)}</p> : null}
+                    <div className="cash-actions">
+                      {!session ? <Button variant="secondary" onClick={() => { setOpenAccountId(account.id); setOperation('open'); }}>Abrir</Button> : null}
+                      {session ? <Button variant="secondary" onClick={() => { setCloseSessionId(session.id); setOperation('close'); }}>Arquear</Button> : null}
+                    </div>
+                  </Card>
+                );
+              })}
+              {accounts.length === 0 ? (
+                <Card className="cash-account-card">
+                  <h3>Todavía no hay cuentas</h3>
+                  <p className="muted">Crea una caja de ventas y, si la usas, un fondo de distribuidores.</p>
+                  {canManage ? <Button onClick={() => setOperation('create')}>Crear primera cuenta</Button> : null}
                 </Card>
-              ))}
-              {accounts.length === 0 ? <Card><span className="summary-value">0</span><span className="summary-label">Cuentas configuradas</span></Card> : null}
+              ) : null}
             </section>
 
-            {!movementsOnly ? (
-              <div className="settings-grid">
-                <Card>
-                  <h3>Nueva cuenta</h3>
-                  {canManage ? (
-                    <form onSubmit={createAccount}>
-                      <Field label="Nombre" htmlFor="account-name"><input id="account-name" value={accountName} onChange={(event) => setAccountName(event.target.value)} required /></Field>
-                      <Field label="Tipo" htmlFor="account-type">
-                        <select id="account-type" value={accountType} onChange={(event) => setAccountType(event.target.value as CashAccountType)}>
-                          {Object.entries(CASH_ACCOUNT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                        </select>
-                      </Field>
-                      <Field label="Saldo físico inicial" htmlFor="account-balance"><input id="account-balance" type="number" min="0" step="0.01" value={accountBalance} onChange={(event) => setAccountBalance(event.target.value)} required /></Field>
-                      <Button type="submit">Crear cuenta</Button>
-                    </form>
-                  ) : <p className="muted">Solo administración puede crear cuentas.</p>}
-                </Card>
-
-                <Card>
-                  <h3>Apertura de caja</h3>
-                  <form onSubmit={openSession}>
-                    <Field label="Cuenta" htmlFor="cash-account"><select id="cash-account" value={openAccountId} onChange={(event) => setOpenAccountId(event.target.value)} required>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field>
-                    <Field label="Fondo contado" htmlFor="opening"><input id="opening" type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required /></Field>
-                    <Button type="submit" disabled={accounts.length === 0}>Abrir sesión</Button>
-                  </form>
-                </Card>
-
-                <Card>
-                  <h3>Cierre y arqueo</h3>
-                  <form onSubmit={closeSession}>
-                    <Field label="Sesión abierta" htmlFor="close-session"><select id="close-session" value={closeSessionId} onChange={(event) => setCloseSessionId(event.target.value)} required>{openSessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name} · abierta {new Date(session.opened_at).toLocaleString('es-SV')}</option>)}</select></Field>
-                    <Field label="Efectivo contado" htmlFor="counted"><input id="counted" type="number" min="0" step="0.01" value={countedAmount} onChange={(event) => setCountedAmount(event.target.value)} required /></Field>
-                    <Button type="submit" disabled={openSessions.length === 0}>Cerrar caja</Button>
-                  </form>
-                </Card>
-
-                <Card>
-                  <h3>Entradas, retiros y transferencias</h3>
-                  {canManage ? (
-                    <form onSubmit={submitMovement}>
-                      <Field label="Tipo" htmlFor="movement-kind"><select id="movement-kind" value={movementKind} onChange={(event) => setMovementKind(event.target.value as typeof movementKind)}><option value="manual_in">Entrada</option><option value="manual_out">Retiro</option><option value="transfer">Transferencia</option></select></Field>
-                      <Field label={movementKind === 'transfer' ? 'Cuenta origen' : 'Cuenta'} htmlFor="source-account"><select id="source-account" value={sourceAccountId} onChange={(event) => setSourceAccountId(event.target.value)} required>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field>
-                      {movementKind === 'transfer' ? <Field label="Cuenta destino" htmlFor="destination-account"><select id="destination-account" value={destinationAccountId} onChange={(event) => setDestinationAccountId(event.target.value)} required>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field> : null}
-                      <Field label="Monto" htmlFor="movement-amount"><input id="movement-amount" type="number" min="0.01" step="0.01" value={movementAmount} onChange={(event) => setMovementAmount(event.target.value)} required /></Field>
-                      <Field label="Motivo" htmlFor="movement-reason"><input id="movement-reason" value={movementReason} onChange={(event) => setMovementReason(event.target.value)} required /></Field>
-                      <Button type="submit">Registrar movimiento</Button>
-                    </form>
-                  ) : <p className="muted">Los movimientos de fondos requieren permisos administrativos.</p>}
-                </Card>
-              </div>
-            ) : null}
-
             <Card>
-              <h3>Sesiones</h3>
+              <div className="pos-section-heading"><h3>Sesiones</h3><span className="badge">{openSessions.length} abiertas</span></div>
               <div className="table-wrap"><table>
                 <thead><tr><th>Cuenta</th><th>Estado</th><th>Apertura</th><th>Fondo</th><th>Esperado</th><th>Contado</th><th>Diferencia</th></tr></thead>
                 <tbody>
-                  {sessions.map((session) => <tr key={session.id}><td>{session.cash_account?.name}</td><td>{session.status === 'open' ? 'Abierta' : 'Cerrada'}</td><td>{new Date(session.opened_at).toLocaleString('es-SV')}</td><td>{formatMoney(session.opening_amount)}</td><td>{formatMoney(session.expected_amount)}</td><td>{formatMoney(session.counted_amount)}</td><td>{formatMoney(session.difference_amount)}</td></tr>)}
+                  {sessions.map((session) => <tr key={session.id}><td>{session.cash_account?.name}</td><td><span className={`badge ${session.status === 'open' ? 'stock-available' : ''}`}>{session.status === 'open' ? 'Abierta' : 'Cerrada'}</span></td><td>{new Date(session.opened_at).toLocaleString('es-SV')}</td><td>{formatMoney(session.opening_amount)}</td><td>{formatMoney(session.expected_amount)}</td><td>{formatMoney(session.counted_amount)}</td><td>{formatMoney(session.difference_amount)}</td></tr>)}
                   {sessions.length === 0 ? <tr><td colSpan={7}>No hay sesiones registradas.</td></tr> : null}
                 </tbody>
               </table></div>
@@ -253,6 +235,60 @@ export function CashPage({ movementsOnly = false }: { movementsOnly?: boolean })
               </table></div>
             </Card>
           </>
+        ) : null}
+
+        {operation ? (
+          <div className="modal-backdrop" role="presentation">
+            <section className="modal-card" role="dialog" aria-modal="true" aria-label="Operación de caja">
+              <div className="modal-header">
+                <div>
+                  <h2>{operation === 'create' ? 'Crear cuenta' : operation === 'open' ? 'Abrir caja' : operation === 'close' ? 'Arqueo y cierre' : 'Entradas, retiros y transferencias'}</h2>
+                  <p className="muted">{operation === 'open' ? 'Selecciona una cuenta existente y registra el efectivo contado.' : operation === 'close' ? 'Compara el efectivo esperado con el efectivo físico.' : 'Completa solo los datos necesarios.'}</p>
+                </div>
+                <Button variant="ghost" onClick={() => setOperation(null)}>Cerrar</Button>
+              </div>
+
+              {operation === 'create' ? (
+                canManage ? (
+                  <form onSubmit={createAccount}>
+                    <Field label="Nombre" htmlFor="account-name"><input id="account-name" value={accountName} onChange={(event) => setAccountName(event.target.value)} required /></Field>
+                    <Field label="Tipo" htmlFor="account-type"><select id="account-type" value={accountType} onChange={(event) => setAccountType(event.target.value as CashAccountType)}>{Object.entries(CASH_ACCOUNT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+                    <Field label="Saldo físico inicial" htmlFor="account-balance"><input id="account-balance" type="number" min="0" step="0.01" value={accountBalance} onChange={(event) => setAccountBalance(event.target.value)} required /></Field>
+                    <Button type="submit">Crear cuenta</Button>
+                  </form>
+                ) : <Alert tone="error">Solo administración puede crear cuentas.</Alert>
+              ) : null}
+
+              {operation === 'open' ? (
+                <form onSubmit={openSession}>
+                  <Field label="Cuenta" htmlFor="cash-account"><select id="cash-account" value={openAccountId} onChange={(event) => setOpenAccountId(event.target.value)} required>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field>
+                  <Field label="Fondo contado" htmlFor="opening"><input id="opening" type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required /></Field>
+                  <Button type="submit" disabled={accounts.length === 0}>Abrir sesión</Button>
+                </form>
+              ) : null}
+
+              {operation === 'close' ? (
+                <form onSubmit={closeSession}>
+                  <Field label="Sesión abierta" htmlFor="close-session"><select id="close-session" value={closeSessionId} onChange={(event) => setCloseSessionId(event.target.value)} required>{openSessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name} · abierta {new Date(session.opened_at).toLocaleString('es-SV')}</option>)}</select></Field>
+                  <Field label="Efectivo contado" htmlFor="counted"><input id="counted" type="number" min="0" step="0.01" value={countedAmount} onChange={(event) => setCountedAmount(event.target.value)} required /></Field>
+                  <Button type="submit" disabled={openSessions.length === 0}>Cerrar caja</Button>
+                </form>
+              ) : null}
+
+              {operation === 'movement' ? (
+                canManage ? (
+                  <form onSubmit={submitMovement}>
+                    <Field label="Tipo" htmlFor="movement-kind"><select id="movement-kind" value={movementKind} onChange={(event) => setMovementKind(event.target.value as typeof movementKind)}><option value="manual_in">Entrada</option><option value="manual_out">Retiro</option><option value="transfer">Transferencia</option></select></Field>
+                    <Field label={movementKind === 'transfer' ? 'Cuenta origen' : 'Cuenta'} htmlFor="source-account"><select id="source-account" value={sourceAccountId} onChange={(event) => setSourceAccountId(event.target.value)} required>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field>
+                    {movementKind === 'transfer' ? <Field label="Cuenta destino" htmlFor="destination-account"><select id="destination-account" value={destinationAccountId} onChange={(event) => setDestinationAccountId(event.target.value)} required>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field> : null}
+                    <Field label="Monto" htmlFor="movement-amount"><input id="movement-amount" type="number" min="0.01" step="0.01" value={movementAmount} onChange={(event) => setMovementAmount(event.target.value)} required /></Field>
+                    <Field label="Motivo" htmlFor="movement-reason"><input id="movement-reason" value={movementReason} onChange={(event) => setMovementReason(event.target.value)} required /></Field>
+                    <Button type="submit">Registrar movimiento</Button>
+                  </form>
+                ) : <Alert tone="error">Los movimientos de fondos requieren permisos administrativos.</Alert>
+              ) : null}
+            </section>
+          </div>
         ) : null}
       </div>
     </StoreShell>

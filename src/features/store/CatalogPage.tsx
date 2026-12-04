@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Loading } from '../../components/ui';
+import { Alert, Button, Card, Loading } from '../../components/ui';
 import {
   canManageInventory,
   canViewInventoryCosts,
@@ -10,9 +10,7 @@ import {
   getStockState,
   getStockStateLabel,
   grossMargin,
-  grossProfit,
   ITEM_TYPE_LABELS,
-  presentationCost,
 } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
@@ -140,88 +138,104 @@ export function CatalogPage() {
           <VoiceSearchButton onResult={(text) => { setSearch(text); setPage(0); void fetchCatalog(workspace.id, { search: text, categoryId, itemType, status: status as 'active' | 'inactive' | 'all', stockState, page: 0, pageSize: PAGE_SIZE, includeCosts }).then((result) => { setProducts(result.products); setTotal(result.total); }); }} />
           <Button type="button" variant="secondary" onClick={runSearch}>Buscar</Button>
         </div>
-        <div className="search-row scanner-row">
-          <input
-            aria-label="Escanear código de barras"
-            placeholder="Escanea o escribe un código y presiona Enter"
-            value={barcode}
-            onChange={(event) => setBarcode(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') void scan(); }}
-          />
-          <Button type="button" variant="secondary" onClick={() => void scan()}>Buscar código</Button>
-        </div>
-        <div className="filter-grid">
-          <select aria-label="Categoría" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setPage(0); }}>
-            <option value="">Todas las categorías</option>
-            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-          <select aria-label="Tipo" value={itemType} onChange={(event) => { setItemType(event.target.value); setPage(0); }}>
-            <option value="">Todos los tipos</option>
-            <option value="physical_discrete">Indivisibles</option>
-            <option value="physical_divisible">Divisibles</option>
-            <option value="digital_service">Servicios digitales</option>
-          </select>
-          <select aria-label="Estado" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
-            <option value="active">Activos</option>
-            <option value="inactive">Archivados</option>
-            <option value="all">Todos</option>
-          </select>
-          <select aria-label="Existencias" value={stockState} onChange={(event) => { setStockState(event.target.value as typeof stockState); setPage(0); }}>
-            <option value="all">Todo el stock</option>
-            <option value="available">Disponibles</option>
-            <option value="low">Stock bajo</option>
-            <option value="out">Agotados</option>
-          </select>
-        </div>
-        <p className="muted">El reconocimiento de voz puede procesar audio mediante servicios del navegador; no se guardan grabaciones.</p>
+        <details className="filter-panel">
+          <summary>Código de barras y filtros avanzados</summary>
+          <div className="filter-grid">
+            <input
+              aria-label="Escanear código de barras"
+              placeholder="Código de barras"
+              value={barcode}
+              onChange={(event) => setBarcode(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') void scan(); }}
+            />
+            <Button type="button" variant="secondary" onClick={() => void scan()}>Buscar código</Button>
+            <select aria-label="Categoría" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setPage(0); }}>
+              <option value="">Todas las categorías</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            <select aria-label="Tipo" value={itemType} onChange={(event) => { setItemType(event.target.value); setPage(0); }}>
+              <option value="">Todos los tipos</option>
+              <option value="physical_discrete">Indivisibles</option>
+              <option value="physical_divisible">Divisibles</option>
+              <option value="digital_service">Servicios digitales</option>
+            </select>
+            <select aria-label="Estado" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
+              <option value="active">Activos</option>
+              <option value="inactive">Archivados</option>
+              <option value="all">Todos</option>
+            </select>
+            <select aria-label="Existencias" value={stockState} onChange={(event) => { setStockState(event.target.value as typeof stockState); setPage(0); }}>
+              <option value="all">Todo el stock</option>
+              <option value="available">Disponibles</option>
+              <option value="low">Stock bajo</option>
+              <option value="out">Agotados</option>
+            </select>
+          </div>
+          <p className="muted">El reconocimiento de voz puede procesar audio mediante servicios del navegador; no se guardan grabaciones.</p>
+        </details>
       </section>
 
       {loading ? <Loading label="Cargando catálogo…" /> : null}
       {!loading && products.length === 0 ? <Alert tone="info">No se encontraron productos.</Alert> : null}
 
-      <div className="product-list">
-        {products.map((product) => {
-          const presentation = getPrimaryPresentation(product);
-          const stock = getStockState(product);
-          const cost = presentation ? presentationCost(presentation, product.valuation?.average_cost) : null;
-          const profit = presentation ? grossProfit(presentation, product.valuation?.average_cost) : null;
-          const margin = presentation ? grossMargin(presentation, product.valuation?.average_cost) : null;
-          return (
-            <article key={product.id} className="product-card card">
-              <div className="product-main">
-                <div>
-                  <p className="product-sku">{product.sku}</p>
-                  <h3><Link to={`/app/tienda/catalogo/${product.id}`}>{product.name}</Link></h3>
-                  <p className="muted">{product.category?.name ?? 'Sin categoría'} · {ITEM_TYPE_LABELS[product.item_type]}</p>
-                </div>
-                <span className={`badge stock-${stock}`}>{getStockStateLabel(stock)}</span>
-              </div>
-              <div className="product-facts">
-                <span>Presentación: <strong>{presentation?.name ?? 'No definida'}</strong></span>
-                <span>Precio: <strong>{formatMoney(presentation?.sale_price)}</strong></span>
-                <span>Stock: <strong>{product.item_type === 'digital_service' ? 'No aplica' : `${formatQuantity(product.stock)} ${product.unit?.code ?? ''}`}</strong></span>
-                {includeCosts ? <span>Coste pres.: <strong>{formatMoney(cost)}</strong></span> : null}
-                {includeCosts ? <span>Ganancia est.: <strong>{formatMoney(profit)}</strong></span> : null}
-                {includeCosts ? <span>Margen: <strong>{margin === null ? 'No disponible' : `${margin.toFixed(1)}%`}</strong></span> : null}
-              </div>
-              <div className="quick-actions" aria-label={`Acciones de ${product.name}`}>
-                {ACTIONS.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className="button button-secondary button-small"
-                    disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'}
-                    onClick={() => setAction({ product, mode })}
-                  >
-                    {mode === 'stock_in' ? 'Agregar' : mode === 'physical_count' ? 'Conteo' : mode.replace('_', ' ')}
-                  </button>
-                ))}
-                <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}/editar`}>Editar</Link>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+      <Card className="catalog-table-card">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Presentación y precio</th>
+                <th>Stock</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((product) => {
+                const presentation = getPrimaryPresentation(product);
+                const stock = getStockState(product);
+                const margin = presentation ? grossMargin(presentation, product.valuation?.average_cost) : null;
+                return (
+                  <tr key={product.id}>
+                    <td>
+                      <p className="product-sku">{product.sku}</p>
+                      <strong><Link to={`/app/tienda/catalogo/${product.id}`}>{product.name}</Link></strong>
+                      <p className="muted">{product.category?.name ?? 'Sin categoría'} · {ITEM_TYPE_LABELS[product.item_type]}</p>
+                    </td>
+                    <td>
+                      <strong>{presentation?.name ?? 'No definida'}</strong>
+                      <p className="muted">{formatMoney(presentation?.sale_price)}{includeCosts ? ` · margen ${margin === null ? 'no disponible' : `${margin.toFixed(1)}%`}` : ''}</p>
+                    </td>
+                    <td>{product.item_type === 'digital_service' ? 'No aplica' : `${formatQuantity(product.stock)} ${product.unit?.code ?? ''}`}</td>
+                    <td><span className={`badge stock-${stock}`}>{getStockStateLabel(stock)}</span></td>
+                    <td>
+                      <details className="actions-menu">
+                        <summary className="button button-secondary button-small">Acciones</summary>
+                        <div className="actions-menu-list">
+                          <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}`}>Ver detalle</Link>
+                          {canManage ? <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}/editar`}>Editar</Link> : null}
+                          {ACTIONS.map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              className="button button-ghost button-small"
+                              disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'}
+                              onClick={() => setAction({ product, mode })}
+                            >
+                              {mode === 'stock_in' ? 'Agregar existencias' : mode === 'physical_count' ? 'Conteo físico' : mode.replace('_', ' ')}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                );
+              })}
+              {products.length === 0 && !loading ? <tr><td colSpan={5}>No se encontraron productos.</td></tr> : null}
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       <footer className="pagination">
         <Button variant="secondary" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>Anterior</Button>
