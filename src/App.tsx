@@ -43,9 +43,11 @@ export default function App() {
               <Route index element={<StorePage />} />
               <Route path="venta" element={<PosPage />} />
               <Route path="ventas" element={<SalesHistoryPage />} />
-              <Route path="caja" element={<CashPage />} />
-              <Route path="caja/movimientos" element={<CashPage movementsOnly />} />
-              <Route path="caja/historial" element={<CashPage movementsOnly />} />
+              <Route path="caja" element={<CashPage key="cash-summary" />} />
+              <Route path="caja/movimientos" element={<CashPage key="cash-movements" movementsOnly initialOperation="movement" />} />
+              <Route path="caja/transferencias" element={<CashPage key="cash-transfers" movementsOnly initialOperation="movement" initialMovementKind="transfer" />} />
+              <Route path="caja/arqueo" element={<CashPage key="cash-close" initialOperation="close" />} />
+              <Route path="caja/historial" element={<CashPage key="cash-history" movementsOnly />} />
               <Route path="clientes" element={<CustomersPage />} />
               <Route path="fiado" element={<DebtsPage />} />
               <Route path="devoluciones" element={<ReturnsPage />} />

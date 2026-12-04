@@ -1,20 +1,49 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import {
+  ArrowLeftRight,
+  BarChart3,
+  Boxes,
+  Calculator,
+  ChevronDown,
+  ClipboardList,
+  History,
+  Landmark,
+  LayoutDashboard,
+  Lock,
+  ListTodo,
+  PackagePlus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ReceiptText,
+  ScanBarcode,
+  ShoppingCart,
+  Store,
+  Tags,
+  Truck,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { canManageInventory } from '../../lib/inventory';
 import { canManageCash } from '../../lib/pos';
-import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
+import type { WorkspaceRole } from '../../types';
 import { useStoreScanner } from './ScannerContext';
+
+type IconComponent = LucideIcon;
 
 interface NavItem {
   to: string;
   label: string;
+  icon: IconComponent;
   pending?: boolean;
   manageOnly?: boolean;
+  cashOnly?: boolean;
 }
 
 interface NavGroup {
   id: string;
   label: string;
+  icon: IconComponent;
   items: NavItem[];
 }
 
@@ -22,119 +51,104 @@ const GROUPS: NavGroup[] = [
   {
     id: 'inventory',
     label: 'Inventario',
+    icon: Boxes,
     items: [
-      { to: '/app/tienda/catalogo', label: 'Catálogo' },
-      { to: '/app/tienda/existencias', label: 'Agregar existencias', manageOnly: true },
-      { to: '/app/tienda/catalogo/nuevo', label: 'Nuevo producto', manageOnly: true },
-      { to: '/app/tienda/categorias', label: 'Categorías y unidades', manageOnly: true },
-      { to: '/app/tienda/historial', label: 'Historial de movimientos' },
-      { to: '/app/tienda/pos/tarjetas', label: 'Tarjetas del POS', manageOnly: true },
+      { to: '/app/tienda/catalogo', label: 'Catálogo', icon: Tags },
+      { to: '/app/tienda/existencias', label: 'Agregar existencias', icon: PackagePlus, manageOnly: true },
+      { to: '/app/tienda/categorias', label: 'Categorías y unidades', icon: ListTodo, manageOnly: true },
+      { to: '/app/tienda/historial', label: 'Historial', icon: History },
     ],
   },
   {
     id: 'cash',
     label: 'Caja y fondos',
+    icon: Wallet,
     items: [
-      { to: '/app/tienda/caja', label: 'Estado de caja' },
-      { to: '/app/tienda/caja/movimientos', label: 'Entradas y retiros', manageOnly: true },
-      { to: '/app/tienda/caja/historial', label: 'Historial monetario' },
-      { to: '/app/tienda/pendiente/arqueo', label: 'Arqueo y cierre', pending: true },
+      { to: '/app/tienda/caja', label: 'Resumen de cuentas', icon: Landmark },
+      { to: '/app/tienda/caja/movimientos', label: 'Entradas y retiros', icon: Calculator, manageOnly: true, cashOnly: true },
+      { to: '/app/tienda/caja/transferencias', label: 'Transferencias', icon: ArrowLeftRight, manageOnly: true, cashOnly: true },
+      { to: '/app/tienda/caja/arqueo', label: 'Arqueo y cierre', icon: Lock },
+      { to: '/app/tienda/caja/historial', label: 'Historial monetario', icon: History },
     ],
   },
   {
     id: 'sales',
-    label: 'Ventas y clientes',
+    label: 'Ventas',
+    icon: ReceiptText,
     items: [
-      { to: '/app/tienda/ventas', label: 'Historial de ventas' },
-      { to: '/app/tienda/clientes', label: 'Clientes' },
-      { to: '/app/tienda/fiado', label: 'Cobrar fiado' },
-      { to: '/app/tienda/devoluciones', label: 'Devoluciones' },
+      { to: '/app/tienda/ventas', label: 'Historial de ventas', icon: History },
+      { to: '/app/tienda/fiado', label: 'Cuentas por cobrar', icon: ClipboardList },
     ],
   },
   {
     id: 'agenda',
     label: 'Agenda comercial',
+    icon: ClipboardList,
     items: [
-      { to: '/app/tienda/agenda', label: 'Solicitudes de productos' },
-      { to: '/app/tienda/pendiente/compras', label: 'Lista de compras', pending: true },
-      { to: '/app/tienda/pendiente/recordatorios', label: 'Recordatorios', pending: true },
+      { to: '/app/tienda/agenda', label: 'Pendientes', icon: ListTodo },
+      { to: '/app/tienda/pendiente/compras', label: 'Lista de compras', icon: ShoppingCart, pending: true },
     ],
   },
   {
-    id: 'distributors',
-    label: 'Distribuidores',
+    id: 'future',
+    label: 'Módulos futuros',
+    icon: Truck,
     items: [
-      { to: '/app/tienda/pendiente/proveedores', label: 'Proveedores', pending: true },
-      { to: '/app/tienda/pendiente/pedidos', label: 'Pedidos', pending: true },
-      { to: '/app/tienda/pendiente/recepcion', label: 'Recepción de mercancía', pending: true },
-      { to: '/app/tienda/pendiente/compras-futuras', label: 'Compras', pending: true },
-    ],
-  },
-  {
-    id: 'accounting',
-    label: 'Contabilidad',
-    items: [
-      { to: '/app/tienda/pendiente/ingresos', label: 'Ingresos y gastos', pending: true },
-      { to: '/app/tienda/pendiente/ganancias', label: 'Ganancias', pending: true },
-      { to: '/app/tienda/pendiente/flujo', label: 'Flujo de efectivo', pending: true },
-      { to: '/app/tienda/pendiente/recargas', label: 'Recargas telefónicas', pending: true },
-    ],
-  },
-  {
-    id: 'stats',
-    label: 'Estadísticas',
-    items: [
-      { to: '/app/tienda/pendiente/resumen', label: 'Resumen comercial', pending: true },
-      { to: '/app/tienda/pendiente/mas-vendidos', label: 'Productos más vendidos', pending: true },
-      { to: '/app/tienda/pendiente/rentabilidad', label: 'Rentabilidad', pending: true },
+      { to: '/app/tienda/pendiente/distribuidores', label: 'Distribuidores', icon: Truck, pending: true },
+      { to: '/app/tienda/pendiente/contabilidad', label: 'Contabilidad', icon: Calculator, pending: true },
+      { to: '/app/tienda/pendiente/estadisticas', label: 'Estadísticas', icon: BarChart3, pending: true },
     ],
   },
 ];
 
-export function StoreNav() {
-  const { role } = useWorkspaceOutletContext();
+function storedGroups(): Record<string, boolean> {
+  try {
+    const stored = window.localStorage.getItem('store-nav-groups-v2');
+    return stored ? JSON.parse(stored) as Record<string, boolean> : { inventory: true, cash: true, sales: true };
+  } catch {
+    return { inventory: true, cash: true, sales: true };
+  }
+}
+
+export function StoreNav({ role }: { role: WorkspaceRole }) {
   const scanner = useStoreScanner();
   const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem('store-nav-collapsed') === 'true');
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    try {
-      const stored = window.localStorage.getItem('store-nav-groups');
-      return stored ? JSON.parse(stored) as Record<string, boolean> : { inventory: true, cash: true, sales: true };
-    } catch {
-      return { inventory: true, cash: true, sales: true };
-    }
-  });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(storedGroups);
   const canManage = canManageInventory(role);
   const canMoveCash = canManageCash(role);
+  const effectiveCollapsed = collapsed && !mobileOpen;
 
   useEffect(() => {
     window.localStorage.setItem('store-nav-collapsed', String(collapsed));
   }, [collapsed]);
 
   useEffect(() => {
-    window.localStorage.setItem('store-nav-groups', JSON.stringify(openGroups));
+    window.localStorage.setItem('store-nav-groups-v2', JSON.stringify(openGroups));
   }, [openGroups]);
 
   const groups = useMemo(() => GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.manageOnly || canManage),
-  })).filter((group) => group.items.length > 0), [canManage]);
+    items: group.items.filter((item) =>
+      (!item.manageOnly || canManage)
+      && (!item.cashOnly || canMoveCash)),
+  })).filter((group) => group.items.length > 0), [canManage, canMoveCash]);
 
-  const renderLink = (item: NavItem) => {
-    if (item.manageOnly && item.to.includes('/caja') && !canMoveCash) return null;
-    return (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        title={item.label}
-        className={item.pending ? 'is-pending' : undefined}
-        onClick={() => setMobileOpen(false)}
-      >
-        <span>{item.label}</span>
-        {item.pending ? <small>Pendiente</small> : null}
-      </NavLink>
-    );
-  };
+  const renderIcon = (Icon: IconComponent) => <Icon size={18} strokeWidth={1.9} aria-hidden />;
+
+  const renderLink = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      title={item.label}
+      className={item.pending ? 'is-pending' : undefined}
+      onClick={() => setMobileOpen(false)}
+    >
+      {renderIcon(item.icon)}
+      <span>{item.label}</span>
+      {item.pending ? <small>Pronto</small> : null}
+    </NavLink>
+  );
 
   return (
     <>
@@ -144,24 +158,29 @@ export function StoreNav() {
         onClick={() => setMobileOpen((value) => !value)}
         aria-expanded={mobileOpen}
       >
-        Menú comercial
+        <Store size={18} aria-hidden /> Menú
       </button>
-      <aside className={`store-sidebar ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-open' : ''}`}>
+      <aside className={`store-sidebar ${effectiveCollapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-open' : ''}`}>
         <div className="store-sidebar-header">
-          <button type="button" className="store-collapse" onClick={() => setCollapsed((value) => !value)} title={collapsed ? 'Expandir menú' : 'Contraer menú'}>
-            {collapsed ? '›' : '‹'}
+          <div className="store-brand-mark"><Store size={20} aria-hidden />{!effectiveCollapsed ? <strong>Tienda</strong> : null}</div>
+          <button type="button" className="store-collapse" onClick={() => setCollapsed((value) => !value)} title={effectiveCollapsed ? 'Expandir menú' : 'Contraer menú'}>
+            {effectiveCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
-          {!collapsed ? <strong>Tienda</strong> : null}
         </div>
         <nav aria-label="Navegación comercial">
-          <NavLink to="/app/tienda" end title="Panel comercial" onClick={() => setMobileOpen(false)}>
-            <span>Panel</span>
-          </NavLink>
-          <NavLink className="store-sale-link" to="/app/tienda/venta" title="Nueva venta" onClick={() => setMobileOpen(false)}>
-            <span>Nueva venta</span>
-          </NavLink>
+          <div className="store-nav-primary">
+            <NavLink to="/app/tienda" end title="Panel de la tienda" onClick={() => setMobileOpen(false)}>
+              <LayoutDashboard size={18} aria-hidden />
+              <span>Inicio</span>
+            </NavLink>
+            <NavLink className="store-sale-link" to="/app/tienda/venta" title="Nueva venta" onClick={() => setMobileOpen(false)}>
+              <ShoppingCart size={18} aria-hidden />
+              <span>Nueva venta</span>
+            </NavLink>
+          </div>
           {groups.map((group) => {
-            const open = openGroups[group.id] ?? false;
+            const open = effectiveCollapsed ? false : (openGroups[group.id] ?? false);
+            const GroupIcon = group.icon;
             return (
               <section key={group.id} className="store-nav-group">
                 <button
@@ -169,44 +188,57 @@ export function StoreNav() {
                   className="store-group-title"
                   aria-expanded={open}
                   title={group.label}
-                  onClick={() => setOpenGroups((current) => ({ ...current, [group.id]: !open }))}
+                  onClick={() => {
+                    if (effectiveCollapsed) {
+                      setCollapsed(false);
+                      setOpenGroups((current) => ({ ...current, [group.id]: true }));
+                      return;
+                    }
+                    setOpenGroups((current) => ({ ...current, [group.id]: !open }));
+                  }}
                 >
+                  <GroupIcon size={18} aria-hidden />
                   <span>{group.label}</span>
-                  {!collapsed ? <small>{open ? '−' : '+'}</small> : null}
+                  {!effectiveCollapsed ? <ChevronDown className={open ? 'is-open' : ''} size={15} aria-hidden /> : null}
                 </button>
                 {open ? <div className="store-group-links">{group.items.map(renderLink)}</div> : null}
               </section>
             );
           })}
         </nav>
-        <label className="scanner-toggle" title="Captura global del escáner">
-          <input
-            type="checkbox"
-            checked={scanner.enabled}
-            onChange={(event) => scanner.setEnabled(event.target.checked)}
-          />
-          {!collapsed ? <span>Escáner global</span> : <span>Esc.</span>}
-        </label>
-        {!collapsed ? (
-          <div className="scanner-settings">
-            <label>
-              Prefijo
-              <input value={scanner.settings.prefix} onChange={(event) => scanner.saveSettings({ ...scanner.settings, prefix: event.target.value })} placeholder="Opcional" />
-            </label>
-            <label>
-              Sufijo
-              <select value={scanner.settings.suffix} onChange={(event) => scanner.saveSettings({ ...scanner.settings, suffix: event.target.value })}>
-                <option value="Enter">Enter</option>
-                <option value="Tab">Tab</option>
-              </select>
-            </label>
-            <label>
-              Intervalo ms
-              <input type="number" min="20" max="500" value={scanner.settings.maxIntervalMs} onChange={(event) => scanner.saveSettings({ ...scanner.settings, maxIntervalMs: Number(event.target.value || 80) })} />
-            </label>
-          </div>
-        ) : null}
+        <div className="scanner-panel">
+          <label className="scanner-toggle" title="Captura global del escáner">
+            <input
+              type="checkbox"
+              checked={scanner.enabled}
+              onChange={(event) => scanner.setEnabled(event.target.checked)}
+            />
+            <ScanBarcode size={16} aria-hidden />
+            {!effectiveCollapsed ? <span>Escáner global</span> : <span>Esc.</span>}
+          </label>
+          {!effectiveCollapsed ? (
+            <details className="scanner-settings">
+              <summary>Configurar escáner</summary>
+              <label>
+                Prefijo
+                <input value={scanner.settings.prefix} onChange={(event) => scanner.saveSettings({ ...scanner.settings, prefix: event.target.value })} placeholder="Opcional" />
+              </label>
+              <label>
+                Sufijo
+                <select value={scanner.settings.suffix} onChange={(event) => scanner.saveSettings({ ...scanner.settings, suffix: event.target.value })}>
+                  <option value="Enter">Enter</option>
+                  <option value="Tab">Tab</option>
+                </select>
+              </label>
+              <label>
+                Intervalo ms
+                <input type="number" min="20" max="500" value={scanner.settings.maxIntervalMs} onChange={(event) => scanner.saveSettings({ ...scanner.settings, maxIntervalMs: Number(event.target.value || 80) })} />
+              </label>
+            </details>
+          ) : null}
+        </div>
       </aside>
+      {mobileOpen ? <button type="button" className="store-nav-backdrop" aria-label="Cerrar menú" onClick={() => setMobileOpen(false)} /> : null}
     </>
   );
 }

@@ -1,19 +1,44 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ClipboardList,
+  Package,
+  PackagePlus,
+  ShoppingCart,
+  Wallet,
+} from 'lucide-react';
 import { Alert, Card, Loading } from '../../components/ui';
 import { formatMoney } from '../../lib/inventory';
+import { CASH_ACCOUNT_LABELS } from '../../lib/pos';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { fetchInventorySummary } from '../../services/inventoryService';
-import type { InventorySummary } from '../../types';
+import {
+  fetchCashAccounts,
+  fetchCashSessions,
+  fetchDebts,
+  fetchProductRequests,
+  fetchSales,
+} from '../../services/commercialService';
+import { fetchInventorySummary, readableError } from '../../services/inventoryService';
+import type { CashAccount, CashSessionWithAccount, CustomerDebt, InventorySummary, ProductRequest, SaleSummary } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { StoreShell } from './StoreShell';
 
+interface DashboardData {
+  summary: InventorySummary | null;
+  sales: SaleSummary[];
+  accounts: CashAccount[];
+  sessions: CashSessionWithAccount[];
+  debts: CustomerDebt[];
+  requests: ProductRequest[];
+}
+
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
 export function StorePage() {
-  const { workspace, role } = useWorkspaceOutletContext();
-  const [summary, setSummary] = useState<InventorySummary | null>(null);
+  const { workspace } = useWorkspaceOutletContext();
+  const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const canViewCosts = role === 'store_admin' || role === 'store_manager';
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -22,76 +47,114 @@ export function StorePage() {
     }
     let active = true;
     setLoading(true);
-    void fetchInventorySummary(workspace.id)
-      .then((data) => { if (active) setSummary(data); })
-      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : 'No se pudo cargar el inventario.'); })
-      .finally(() => { if (active) setLoading(false); });
+    void Promise.all([
+      fetchInventorySummary(workspace.id),
+      fetchSales(workspace.id, { dateFrom: todayKey(), pageSize: 500 }),
+      fetchCashAccounts(workspace.id),
+      fetchCashSessions(workspace.id, true),
+      fetchDebts(workspace.id, true),
+      fetchProductRequests(workspace.id),
+    ]).then(([summary, sales, accounts, sessions, debts, requests]) => {
+      if (!active) return;
+      setData({ summary, sales: sales.sales, accounts, sessions, debts, requests });
+    }).catch((err: unknown) => {
+      if (active) setError(readableError(err));
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
     return () => { active = false; };
   }, [workspace.id]);
+
+  const todaySales = data?.sales.reduce((sum, sale) => sum + sale.total_amount, 0) ?? 0;
+  const salesAccountIds = new Set((data?.accounts ?? []).filter((account) => account.account_type === 'sales_drawer').map((account) => account.id));
+  const expectedCash = (data?.sessions ?? [])
+    .filter((session) => salesAccountIds.has(session.cash_account_id))
+    .reduce((sum, session) => sum + (session.expected_amount ?? session.cash_account?.current_balance ?? session.opening_amount), 0);
+  const distributorFund = (data?.accounts ?? [])
+    .filter((account) => account.account_type === 'distributor_fund')
+    .reduce((sum, account) => sum + account.current_balance, 0);
+  const receivables = data?.debts.reduce((sum, debt) => sum + debt.remaining_amount, 0) ?? 0;
+  const openSession = data?.sessions.find((session) => session.status === 'open');
+  const pendingRequests = data?.requests.filter((request) => request.status === 'active') ?? [];
 
   return (
     <StoreShell>
       <div className="store-page">
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">Tienda</p>
-          <h2>Inventario y catálogo</h2>
-          <p className="muted">Administra productos, presentaciones, existencias y movimientos.</p>
-        </div>
-        <Link className="button button-primary" to="/app/tienda/catalogo/nuevo">Nuevo producto</Link>
-      </header>
+        <header className="page-heading">
+          <div>
+            <p className="eyebrow">{new Date().toLocaleDateString('es-SV', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <h2>Panel de la tienda</h2>
+            <p className="muted">
+              {openSession ? `Caja abierta: ${openSession.cash_account?.name ?? 'Caja de ventas'}` : 'La caja está cerrada.'}
+            </p>
+          </div>
+          <span className={`badge ${openSession ? 'stock-available' : 'stock-low'}`}>{openSession ? 'Caja abierta' : 'Caja cerrada'}</span>
+        </header>
 
-      {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para activar el catálogo y el inventario.</Alert> : null}
-      {error ? <Alert tone="error">{error}</Alert> : null}
-      {loading ? <Loading label="Cargando inventario…" /> : null}
+        {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para activar el panel comercial.</Alert> : null}
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {loading ? <Loading label="Cargando jornada…" /> : null}
 
-      {summary ? (
-        <section className="summary-grid" aria-label="Indicadores de inventario">
-          <Card><span className="summary-value">{summary.active_products}</span><span className="summary-label">Productos activos</span></Card>
-          <Card><span className="summary-value">{summary.archived_products}</span><span className="summary-label">Archivados</span></Card>
-          <Card><span className="summary-value">{summary.out_of_stock}</span><span className="summary-label">Agotados</span></Card>
-          <Card><span className="summary-value">{summary.low_stock}</span><span className="summary-label">Stock bajo</span></Card>
-          <Card><span className="summary-value">{summary.pending_cost}</span><span className="summary-label">Coste pendiente</span></Card>
-          <Card><span className="summary-value">{canViewCosts ? formatMoney(summary.inventory_value) : 'Restringido'}</span><span className="summary-label">Valor al coste</span></Card>
-        </section>
-      ) : null}
+        {!loading ? (
+          <>
+            <Link className="card dashboard-sale-action" to="/app/tienda/venta">
+              <div>
+                <p className="eyebrow" style={{ color: 'rgba(255,255,255,.78)' }}>Atención al cliente</p>
+                <h3>Iniciar una nueva venta</h3>
+                <p className="muted">Cobra con tarjetas rápidas, escáner, pagos mixtos o saldo pendiente.</p>
+              </div>
+              <span className="button"><ShoppingCart size={20} aria-hidden /> Abrir punto de venta</span>
+            </Link>
 
-      <section className="module-grid">
-        <Link className="card module-card module-card-primary" to="/app/tienda/venta">
-          <h3>Nueva venta</h3>
-          <p className="muted">Cobra productos con tarjetas rápidas, escáner, pagos y fiado.</p>
-          <span className="button button-primary">Abrir POS</span>
-        </Link>
-        <Link className="card module-card" to="/app/tienda/caja">
-          <h3>Caja y fondos</h3>
-          <p className="muted">Abre caja, revisa saldos, mueve fondos y realiza el cierre.</p>
-          <span className="button button-secondary">Abrir</span>
-        </Link>
-        <Link className="card module-card" to="/app/tienda/existencias">
-          <h3>Agregar existencias</h3>
-          <p className="muted">Busca un producto y registra mercancía adicional sin crear una compra comercial.</p>
-          <span className="button button-secondary">Abrir</span>
-        </Link>
-        <Link className="card module-card" to="/app/tienda/catalogo">
-          <h3>Catálogo</h3>
-          <p className="muted">Consulta productos, precios, stock y acciones rápidas.</p>
-          <span className="button button-secondary">Abrir</span>
-        </Link>
-        <Link className="card module-card" to="/app/tienda/categorias">
-          <h3>Categorías y unidades</h3>
-          <p className="muted">Organiza el catálogo y las unidades base de conversión.</p>
-          <span className="button button-secondary">Abrir</span>
-        </Link>
-        <Link className="card module-card" to="/app/tienda/historial">
-          <h3>Historial</h3>
-          <p className="muted">Revisa entradas, salidas, consumos, pérdidas y conteos.</p>
-          <span className="button button-secondary">Abrir</span>
-        </Link>
-      </section>
+            <section className="dashboard-metrics" aria-label="Resumen de la jornada">
+              <Card className="metric-card"><strong>{formatMoney(todaySales)}</strong><small>Ventas de hoy · {data?.sales.length ?? 0} transacciones</small></Card>
+              <Card className="metric-card"><strong>{formatMoney(expectedCash)}</strong><small>Efectivo esperado en caja</small></Card>
+              <Card className="metric-card"><strong>{formatMoney(distributorFund)}</strong><small>Fondo de distribuidores</small></Card>
+              <Card className="metric-card"><strong>{formatMoney(receivables)}</strong><small>Cuentas por cobrar</small></Card>
+            </section>
 
-      <Alert tone="info">
-        La entrada rápida actual solo modifica inventario y costes. El reabastecimiento con proveedores y descuento de fondos se habilitará en una fase posterior.
-      </Alert>
+            <div className="dashboard-columns">
+              <Card>
+                <div className="pos-section-heading">
+                  <h3>Pendientes de hoy</h3>
+                  <Link className="button button-ghost button-small" to="/app/tienda/agenda">Ver agenda</Link>
+                </div>
+                <div className="pending-list">
+                  {data?.summary && data.summary.out_of_stock > 0 ? (
+                    <div className="pending-item"><div><strong>{data.summary.out_of_stock} productos agotados</strong><p className="muted">Revisa existencias antes de continuar vendiendo.</p></div><span className="badge stock-out">Urgente</span></div>
+                  ) : null}
+                  {data?.summary && data.summary.low_stock > 0 ? (
+                    <div className="pending-item"><div><strong>{data.summary.low_stock} productos con stock bajo</strong><p className="muted">Considera agregarlos a la lista de compras.</p></div><span className="badge stock-low">Prioritario</span></div>
+                  ) : null}
+                  {pendingRequests.slice(0, 4).map((request) => (
+                    <div className="pending-item" key={request.id}><div><strong>{request.barcode ?? request.requested_name ?? 'Solicitud'}</strong><p className="muted">Solicitud registrada {new Date(request.created_at).toLocaleDateString('es-SV')}</p></div><span className="badge">Pendiente</span></div>
+                  ))}
+                  {pendingRequests.length === 0 && (data?.summary?.out_of_stock ?? 0) === 0 && (data?.summary?.low_stock ?? 0) === 0 ? (
+                    <p className="muted">No hay pendientes detectados con los datos disponibles.</p>
+                  ) : null}
+                </div>
+              </Card>
+
+              <Card>
+                <h3>Accesos rápidos</h3>
+                <div className="quick-link-grid">
+                  <Link to="/app/tienda/catalogo"><Package size={17} aria-hidden /> Inventario</Link>
+                  <Link to="/app/tienda/existencias"><PackagePlus size={17} aria-hidden /> Agregar existencias</Link>
+                  <Link to="/app/tienda/caja"><Wallet size={17} aria-hidden /> Caja y fondos</Link>
+                  <Link to="/app/tienda/fiado"><ClipboardList size={17} aria-hidden /> Cobrar fiado</Link>
+                  <Link to="/app/tienda/agenda"><ClipboardList size={17} aria-hidden /> Pendientes</Link>
+                  <Link to="/app/tienda/pendiente/compras"><ShoppingCart size={17} aria-hidden /> Lista de compras</Link>
+                </div>
+              </Card>
+            </div>
+
+            <section className="summary-grid" aria-label="Cuentas configuradas">
+              {data?.accounts.map((account) => (
+                <Card key={account.id} className="metric-card"><strong>{formatMoney(account.current_balance)}</strong><small>{account.name}</small><span className="badge">{CASH_ACCOUNT_LABELS[account.account_type]}</span></Card>
+              ))}
+            </section>
+          </>
+        ) : null}
       </div>
     </StoreShell>
   );
