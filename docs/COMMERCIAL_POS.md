@@ -1,0 +1,85 @@
+# Punto de venta y caja comercial
+
+## Alcance implementado
+
+La Fase 3 añade la primera versión operativa del punto de venta:
+
+- Cuentas de efectivo separadas: caja de ventas, fondo de distribuidores, reservas, banco y otras cuentas.
+- Apertura y cierre de sesiones de caja con fondo contado, monto esperado, conteo final y diferencia.
+- Entradas, retiros y transferencias internas auditadas.
+- Venta con tarjetas rápidas, búsqueda manual, escáner, ticket lateral y múltiples métodos de pago.
+- Descuento automático de inventario por presentación y factor de conversión.
+- Ventas a crédito con cliente y cobro posterior del fiado.
+- Devoluciones que restauran inventario y reducen deuda o efectivo.
+- Impresión/reimpresión del último ticket.
+- Menú lateral colapsable, persistente, responsive y filtrado por permisos.
+- Captura global del escáner dentro del espacio Tienda.
+- Solicitudes de productos para códigos desconocidos.
+
+## Preparación inicial
+
+1. Aplicar `supabase/migrations/20261205000000_commercial_pos.sql` después de las migraciones de Fases 1 y 2.
+2. Entrar a `Tienda → Caja y fondos`.
+3. Crear al menos una cuenta de tipo `Caja de ventas`.
+4. Registrar su saldo físico inicial.
+5. Abrir una sesión con el fondo real contado.
+6. Ir a `Tarjetas del POS` para elegir productos, presentaciones, página, orden, icono, color y forma.
+
+Sin una sesión abierta el punto de venta no confirma ventas. Un código escaneado antes de abrir caja queda retenido para procesarlo después.
+
+## Uso del punto de venta
+
+- La izquierda muestra búsqueda y tarjetas rápidas.
+- La derecha muestra el ticket activo, cantidades, precios, pagos, cambio y saldo.
+- Un clic en una tarjeta agrega una unidad de la presentación configurada.
+- Escanear varias veces la misma presentación incrementa su cantidad.
+- El carrito se conserva en el navegador por workspace mientras no se confirma.
+- Si la venta falla, el carrito no se borra.
+- Si hay incertidumbre por conexión, usar **Comprobar venta** antes de reintentar.
+- Después de una venta exitosa se limpia el carrito y queda disponible la impresión del último ticket.
+- Un saldo pendiente exige cliente.
+- El pago en efectivo siempre se registra en la cuenta de la sesión. Otros métodos pueden asociarse opcionalmente a una cuenta interna.
+
+Los cajeros pueden vender, pero no cambiar precios excepcionales. Solo `store_admin` y `store_manager` pueden autorizar un precio distinto del precio de la presentación.
+
+## Escáner de códigos
+
+El escáner debe funcionar como teclado USB o Bluetooth. La configuración se encuentra al final del menú lateral:
+
+- Activación/desactivación de captura global.
+- Prefijo opcional.
+- Sufijo `Enter` o `Tab`.
+- Intervalo máximo entre caracteres.
+
+La captura global está activa solo en el espacio comercial. Desde pantallas generales, un código válido abre Nueva venta y lo agrega al carrito. Los campos explícitos de búsqueda/código conservan su comportamiento local. La captura se pausa en formularios protegidos, modales y operaciones monetarias con datos pendientes.
+
+La detección por velocidad no es una garantía universal. No se declara compatibilidad con todos los modelos. La prueba física debe hacerse con el hardware real antes de producción.
+
+### Prueba física recomendada
+
+1. Conectar el escáner y escanear un código conocido en un editor de texto.
+2. Confirmar que envía el código seguido de `Enter` o configurar el sufijo correspondiente.
+3. Escanear desde el panel comercial y verificar que abra Nueva venta.
+4. Escanear repetidamente el mismo producto y confirmar que aumente la cantidad.
+5. Escanear el código de una unidad y de una caja para confirmar que agrega la presentación correcta.
+6. Escanear un código desconocido y registrar una solicitud.
+7. Verificar que la escritura normal en buscadores y formularios no active una venta.
+
+## Devoluciones y fiado
+
+- Una devolución reduce primero la deuda pendiente de esa venta; el resto se devuelve en efectivo desde una sesión abierta.
+- Un cobro de fiado exige una sesión abierta y entra a su cuenta.
+- La versión actual procesa reembolsos monetarios en efectivo. Reembolsos a tarjeta/transferencia deben definirse en una fase posterior.
+
+## Integridad
+
+Las operaciones usan RPC `security definer` e `inventory_operations` para idempotencia:
+
+- `open_cash_session`
+- `close_cash_session`
+- `record_cash_movement`
+- `complete_sale`
+- `process_sale_return`
+- `collect_customer_debt`
+
+Los movimientos de venta/devolución de inventario no pueden insertarse manualmente por API. El stock se bloquea por producto durante la venta para evitar inventario negativo en operaciones simultáneas.

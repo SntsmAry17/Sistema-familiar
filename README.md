@@ -2,7 +2,7 @@
 
 Plataforma web privada para administrar una tienda familiar, las finanzas compartidas del hogar y las finanzas personales de sus integrantes.
 
-La Fase 1 estableció la plataforma base. La **Fase 2** añade el módulo comercial inicial: catálogo, categorías, unidades base, presentaciones, conversiones, precios independientes, códigos de barras, existencias, movimientos, consumos, pérdidas, conteos físicos, búsqueda por texto/voz/escáner y valoración al coste promedio. Aún no implementa punto de venta, cajas, compras, proveedores ni operaciones financieras.
+La Fase 1 estableció la plataforma base. La **Fase 2** añadió catálogo e inventario. La **Fase 3** añade caja y punto de venta: cuentas de efectivo, sesiones, tarjetas rápidas, carrito, cobros, cambio, fiado, devoluciones, tickets y escáner global/contextual. Aún no implementa compras, proveedores, contabilidad, estadísticas ni finanzas familiares/personales.
 
 ## Estado actual
 
@@ -26,12 +26,18 @@ La Fase 1 estableció la plataforma base. La **Fase 2** añade el módulo comerc
 - Coste promedio ponderado e historial de precios/costes.
 - Operaciones transaccionales e idempotentes mediante funciones RPC.
 - Búsqueda por texto normalizado, código de barras y voz cuando el navegador lo permite.
+- Caja y fondos separados con apertura, cierre, transferencias y auditoría.
+- Punto de venta con tarjetas configurables, carrito, pagos, cambio y ticket.
+- Descuento automático de inventario por presentación al vender.
+- Clientes, ventas a crédito, cobro de fiado y devoluciones.
+- Captura global/contextual del escáner dentro del espacio comercial.
+- Menú lateral colapsable, persistente y filtrado por permisos.
 - Interfaz responsive en español.
 - Pruebas unitarias y de rutas.
 
 ### Pendiente de configuración externa
 
-Para ejecutar la aplicación con datos reales debes crear un proyecto Supabase, configurar las variables de entorno, aplicar la migración, deshabilitar el registro público, crear usuarios y ejecutar el procedimiento de inicialización. Consulta `docs/SETUP_AND_DEPLOYMENT.md`.
+Para ejecutar la aplicación con datos reales debes crear un proyecto Supabase, configurar las variables de entorno, aplicar las tres migraciones, deshabilitar el registro público, crear usuarios y ejecutar el procedimiento de inicialización. Consulta `docs/SETUP_AND_DEPLOYMENT.md`.
 
 ## Requisitos
 
@@ -83,8 +89,9 @@ npm run typecheck  # revisión estricta de TypeScript
 - `docs/DATABASE.md` — modelo de datos, migraciones y RLS.
 - `docs/INVENTORY.md` — arquitectura técnica del catálogo e inventario.
 - `docs/INVENTORY_USER_GUIDE.md` — guía de uso del catálogo e inventario.
+- `docs/COMMERCIAL_POS.md` — caja, punto de venta, escáner y operación diaria.
 - `docs/AUTH_AND_SECURITY.md` — autenticación, sesiones, roles y administración inicial.
-- `docs/FUTURE_COMMERCIAL_REQUIREMENTS.md` — cajas, compras, ventas y recargas futuras.
+- `docs/FUTURE_COMMERCIAL_REQUIREMENTS.md` — compras, proveedores, contabilidad y recargas futuras.
 - `docs/SETUP_AND_DEPLOYMENT.md` — instalación, Supabase y despliegue en Cloudflare Pages.
 - `docs/TESTING.md` — pruebas ejecutadas y pendientes.
 - `docs/BACKUP_STRATEGY.md` — respaldo y estrategia futura de archivado.

@@ -15,11 +15,12 @@ npm run preview
 | Verificación | Resultado |
 |---|---|
 | `npm run typecheck` | Correcto |
-| `npm run test:run` | 19 pruebas aprobadas en 5 archivos |
+| `npm run test:run` | 30 pruebas aprobadas en 6 archivos |
 | `npm run build` | Correcto con Vite 6.4.6 |
 | `npm audit` | 0 vulnerabilidades reportadas |
-| Pruebas RLS/integridad reales | Pendientes por falta de proyecto Supabase configurado |
+| Pruebas RLS/integridad reales | Pendientes: falta aplicar la migración de Fase 3 |
 | Escáner físico USB/Bluetooth | Pendiente de dispositivo real |
+| Impresora física | Pendiente de dispositivo real |
 | Reconocimiento de voz real | Pendiente de navegador y micrófono reales |
 
 ## Pruebas implementadas
@@ -59,6 +60,19 @@ npm run preview
 - Estados disponible, stock bajo, agotado, archivado y servicio.
 - Normalización de búsqueda con mayúsculas y tildes.
 
+### `src/lib/pos.test.ts`
+
+- Incremento de la misma presentación y separación entre unidad/paquete.
+- Normalización de cantidades y eliminación de líneas vacías.
+- Validación de stock mediante factor de conversión.
+- Redondeo por línea igual que `complete_sale`.
+- Cálculo de total, recibido, cambio y saldo pendiente.
+- Construcción de carga idempotente.
+- Detección de secuencias rápidas del escáner.
+- Rechazo de escritura lenta como si fuera escáner.
+- Prefijo, sufijo y longitud configurable.
+- Permisos de venta por rol.
+
 ## Pruebas funcionales pendientes contra Supabase real
 
 ### Catálogo y presentaciones
@@ -91,19 +105,41 @@ npm run preview
 - No se pueden relacionar productos, unidades o presentaciones de workspaces distintos.
 - Movimientos no pueden actualizarse ni borrarse por API.
 
+### Caja y punto de venta
+
+- Crear cuentas y registrar saldo inicial auditado.
+- Impedir dos sesiones abiertas en la misma cuenta.
+- Apertura, venta, movimiento manual, transferencia y cierre.
+- Venta pagada, venta a crédito y venta mixta.
+- Cambio correcto y pago no monetario sin aumentar la caja física.
+- Descuento de stock por cada presentación.
+- Dos ventas simultáneas sin stock negativo.
+- Reintento con la misma clave de idempotencia sin duplicar venta.
+- Cobro parcial/total de fiado.
+- Devolución parcial/total, restauración de stock y ajuste de deuda/efectivo.
+- Reembolso bloqueado cuando no hay sesión abierta.
+- Precio excepcional permitido a administración y rechazado a cajero.
+- Tarjetas POS únicas por producto/presentación.
+- Código desconocido conservado y registrado como solicitud.
+
 ### Interfaz e integración
 
 - Login real, persistencia y rutas de la Fase 1.
 - Búsqueda por texto con tildes.
-- Escáner físico real.
+- Venta continua, permanencia en Nueva venta y reimpresión del último ticket.
+- Carrito conservado ante errores, navegación y recarga.
+- Escáner físico real desde panel, POS, inventario y formularios contextuales.
+- Menú lateral expandido, contraído, grupos, persistencia y responsive.
+- Impresora física y retorno del enfoque.
 - Micrófono, permiso rechazado, cancelación y navegadores incompatibles.
 - Paginación, filtros y responsive.
 - Dos dispositivos trabajando simultáneamente.
 
-`supabase/tests/rls_phase1.sql` debe ampliarse con consultas equivalentes para las tablas de la Fase 2.
+`supabase/tests/rls_phase1.sql` debe ampliarse con consultas equivalentes para las tablas de las Fases 2 y 3.
 
 ## Limitaciones
 
-- La migración de inventario fue revisada estáticamente, pero todavía no se aplicó a PostgreSQL real.
+- Las migraciones de inventario y punto de venta fueron revisadas estáticamente; la de Fase 3 todavía no se aplicó a PostgreSQL real.
 - Las funciones RPC deben probarse contra Supabase antes de cargar datos reales.
 - No se generaron datos comerciales reales ni ficticios masivos.
+- Las pruebas físicas de escáner e impresora quedan pendientes por falta de hardware.

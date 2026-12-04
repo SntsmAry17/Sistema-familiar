@@ -4,9 +4,11 @@
 
 El modelo inicial se organiza alrededor de un grupo familiar (`households`), espacios de trabajo (`workspaces`) y membresías (`workspace_memberships`). Esto permite que el acceso sea independiente por espacio y no heredado automáticamente desde el hogar.
 
-La migración se encuentra en:
+Las migraciones se encuentran en:
 
 - `supabase/migrations/20261203000000_foundation.sql`
+- `supabase/migrations/20261204000000_inventory.sql`
+- `supabase/migrations/20261205000000_commercial_pos.sql`
 
 El procedimiento controlado de inicialización se encuentra en:
 
@@ -22,6 +24,12 @@ El procedimiento controlado de inicialización se encuentra en:
 | `household_role` | `admin`, `member` | Administración general |
 | `workspace_type` | `store`, `family`, `personal` | Tipo de espacio |
 | `workspace_role` | `store_admin`, `store_manager`, `store_cashier`, `family_admin`, `family_collaborator`, `family_viewer`, `personal_owner` | Rol por espacio |
+| `cash_account_type` | `sales_drawer`, `distributor_fund`, `reserve`, `bank`, `other` | Tipo de cuenta de efectivo |
+| `cash_session_status` | `open`, `closed` | Estado de sesión de caja |
+| `cash_movement_type` | `manual_in`, `manual_out`, `transfer_in`, `transfer_out`, `sale_payment`, `sale_refund`, `debt_collection`, `adjustment` | Movimiento monetario |
+| `sale_status` | `completed`, `partially_returned`, `returned` | Estado de venta |
+| `sale_payment_method` | `cash`, `card`, `transfer`, `other` | Método de pago |
+| `customer_debt_status` | `pending`, `paid`, `cancelled` | Estado de cuenta pendiente |
 
 ## Tablas
 
@@ -197,3 +205,58 @@ Solo `store_admin` y `store_manager` pueden:
 - Consultar `product_valuations`, `inventory_movement_costs` y `product_cost_changes`.
 
 No hay permisos directos `INSERT`, `UPDATE` ni `DELETE` sobre productos, presentaciones, códigos, stock, valoraciones, movimientos ni historiales. Las escrituras pasan por funciones controladas.
+
+## Caja y punto de venta — Fase 3
+
+La migración `supabase/migrations/20261205000000_commercial_pos.sql` añade:
+
+| Tabla | Propósito |
+|---|---|
+| `product_pos_tiles` | Tarjetas rápidas del POS por producto/presentación, página y orden |
+| `product_requests` | Códigos o productos solicitados durante ventas |
+| `customers` | Clientes mínimos para ventas a crédito |
+| `cash_accounts` | Caja, fondo de distribuidores, reservas, banco y cuentas configurables |
+| `cash_sessions` | Apertura/cierre con fondo, esperado, contado y diferencia |
+| `sales` | Ventas con sesión, cliente, total, recibido, cambio y saldo |
+| `sale_items` | Líneas vendidas con presentación, factor, precio y devoluciones |
+| `sale_payments` | Métodos de pago y cuenta interna asociada cuando corresponda |
+| `customer_debts` | Saldos pendientes originados por una venta |
+| `debt_payments` | Cobros parciales o totales de fiado |
+| `sale_returns` | Cabecera de devolución con motivo e importes |
+| `sale_return_items` | Cantidades devueltas por línea de venta |
+| `sale_refunds` | Reembolsos monetarios registrados |
+| `cash_movements` | Auditoría de saldos, ventas, retiros, transferencias y ajustes |
+
+También añade `pos_icon_key`, `pos_color_key` y `pos_shape` a `products`, `sale_id` a `inventory_movements` y los tipos de movimiento `sale`/`sale_return`.
+
+### Reglas principales
+
+- Una cuenta de efectivo solo admite una sesión abierta.
+- El saldo inicial de una cuenta y las reconciliaciones de apertura/cierre quedan como movimientos de ajuste.
+- El efectivo de una venta entra siempre a la cuenta asociada a la sesión.
+- Los pagos no monetarios no aumentan la caja física; pueden registrar una cuenta interna opcional.
+- Una venta con saldo pendiente exige cliente y crea `customer_debts`.
+- Los cobros de fiado exigen sesión abierta y actualizan deuda y saldo de venta.
+- Las devoluciones restauran inventario, reducen deuda primero y reembolsan el resto en efectivo.
+- Los movimientos `sale`/`sale_return` de inventario deben venir de ventas reales y no pueden crearse manualmente.
+- Las operaciones usan `inventory_operations` para idempotencia.
+
+### Funciones transaccionales
+
+- `open_cash_session(jsonb)`
+- `close_cash_session(jsonb)`
+- `record_cash_movement(jsonb)`
+- `complete_sale(jsonb)`
+- `process_sale_return(jsonb)`
+- `collect_customer_debt(jsonb)`
+- `save_cash_account(jsonb)`
+- `update_product_visual(jsonb)`
+- `get_commercial_operation(uuid, text)`
+
+`complete_sale` bloquea el producto/inventario, valida presentación, precio excepcional por rol, stock, pagos y cliente antes de insertar la venta, movimientos, cobros y deuda en la misma transacción.
+
+### RLS de Fase 3
+
+Los roles comerciales pueden leer datos de ventas, caja, clientes y solicitudes. `store_admin` y `store_manager` administran tarjetas POS, solicitudes y fondos. Los cajeros pueden vender y crear clientes/solicitudes, pero no mover fondos ni cambiar precios excepcionales.
+
+No hay permisos directos de escritura para ventas, sesiones, pagos, deudas, devoluciones ni movimientos de efectivo; se accede mediante funciones controladas.

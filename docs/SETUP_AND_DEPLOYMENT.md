@@ -55,7 +55,9 @@ Abrir `http://localhost:5173`.
 1. Abrir `SQL Editor`.
 2. Ejecutar `supabase/migrations/20261203000000_foundation.sql`.
 3. Ejecutar `supabase/migrations/20261204000000_inventory.sql`.
-4. Después de `bootstrap.sql`, confirmar que `inventory_units` tenga unidades para el workspace `store`.
+4. Ejecutar `bootstrap.sql` después de crear el usuario administrador.
+5. Confirmar que `inventory_units` tenga unidades para el workspace `store`.
+6. Ejecutar `supabase/migrations/20261205000000_commercial_pos.sql` para habilitar caja y punto de venta.
 
 ### Opción B: Supabase CLI
 
@@ -126,7 +128,7 @@ npm audit
 npm run preview
 ```
 
-Resultados de esta sesión: typecheck correcto, 13 pruebas aprobadas, build correcto y `npm audit` sin vulnerabilidades.
+Resultados de esta sesión: typecheck correcto, 30 pruebas aprobadas, build correcto y `npm audit` sin vulnerabilidades.
 
 ## Despliegue en Cloudflare Pages
 

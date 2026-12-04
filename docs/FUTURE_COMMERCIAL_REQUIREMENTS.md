@@ -1,40 +1,53 @@
 # Requisitos comerciales futuros
 
-Este documento concentra funcionalidades contempladas, pero **no implementadas** en la Fase 2.
+Este documento concentra funcionalidades comerciales futuras. La Fase 3 base ya está implementada localmente; quedan pendientes pruebas reales y extensiones posteriores.
 
 ## Fase 3.1 — Cajas y fondos de efectivo
 
-La tienda puede mantener dinero físicamente separado. No debe modelarse todo como una única caja.
-
-Cuentas previstas:
+Implementado:
 
 - Caja de ventas.
 - Fondo de distribuidores.
 - Reservas comerciales.
 - Cuentas bancarias.
 - Otras cuentas configurables.
-
-Una transferencia entre fondos no es venta, gasto ni ganancia. Debe ser atómica, auditable e idempotente.
-
-La apertura/cierre deberá registrar efectivo contado, esperado, diferencias, arqueos intermedios, responsables y observaciones. Las ventas no efectuadas en efectivo no aumentan el efectivo físico.
-
-Varios usuarios podrán operar una misma caja o cajas físicas diferentes; cada operación deberá identificar usuario y caja.
-
-## Fase 3.2 — Punto de venta
+- Transferencias internas atómicas e idempotentes.
+- Entradas y salidas manuales con motivo.
+- Apertura/cierre con efectivo contado, esperado, diferencia y responsables.
+- Varias sesiones sobre cuentas físicas diferentes.
 
 Pendiente:
 
-- Carrito.
-- Cobros y métodos de pago.
-- Cambio.
-- Recibos.
-- Ventas simultáneas desde varios dispositivos.
-- Descuento automático de inventario.
-- Precios por presentación y cantidades excepcionales autorizadas.
-- Integración con caja.
-- Devoluciones y cierre.
+- Arqueos intermedios sin cerrar sesión.
+- Reporte formal de cierre.
+- Reembolsos a tarjeta/transferencia.
+- Integración de movimientos entre espacios.
 
-La búsqueda por texto, voz y escáner de la Fase 2 se diseñó para reutilizarse en el punto de venta.
+## Fase 3.2 — Punto de venta
+
+Implementado:
+
+- Carrito persistente.
+- Cobros y métodos de pago.
+- Cambio y saldo pendiente.
+- Recibos imprimibles y reimpresión de la última venta.
+- Descuento automático de inventario.
+- Precios por presentación y precios excepcionales solo para administración.
+- Integración con caja.
+- Devoluciones parciales/totales.
+- Tarjetas configurables por página, icono, color y forma.
+- Clientes, fiado, cobro de deuda y solicitudes de productos.
+- Captura global/contextual de escáner.
+
+Pendiente:
+
+- Verificación con escáner, impresora y ventas simultáneas reales.
+- Edición avanzada de tarjetas existentes.
+- Historial detallado de impresiones.
+- Arqueos intermedios.
+- Integración con suscripciones Realtime.
+
+La búsqueda por texto, voz y escáner de la Fase 2 se reutilizó en el punto de venta.
 
 ## Fase 4 — Proveedores y compras
 

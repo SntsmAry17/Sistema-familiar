@@ -3,9 +3,9 @@
 | Fase | Alcance | Estado |
 |---|---|---|
 | 1 | Fundamentos: arquitectura, autenticación, perfiles, espacios, membresías, roles, RLS, navegación, pruebas y documentación | Completada localmente |
-| 2 | Catálogo, categorías, unidades base, presentaciones, conversiones, precios independientes, códigos de barras, costes, existencias, entradas rápidas, consumos, pérdidas, conteos, búsqueda e historial | Implementada; pendiente verificación con Supabase real |
-| 3.1 | Cajas físicas, fondos separados, fondo para distribuidores, transferencias internas, entradas, salidas, apertura y estructura de conciliación | Pendiente |
-| 3.2 | Punto de venta: carrito, cobros, recibos, búsqueda rápida, ventas simultáneas, inventario automático, devoluciones y cierre | Pendiente |
+| 2 | Catálogo, categorías, unidades base, presentaciones, conversiones, precios independientes, códigos de barras, costes, existencias, entradas rápidas, consumos, pérdidas, conteos, búsqueda e historial | Implementada; pendiente pruebas reales de RLS/concurrencia |
+| 3.1 | Cajas físicas, fondos separados, fondo para distribuidores, transferencias internas, entradas, salidas, apertura y estructura de conciliación | Implementada; pendiente aplicar migración y pruebas reales |
+| 3.2 | Punto de venta: carrito, cobros, recibos, búsqueda rápida, ventas simultáneas, inventario automático, devoluciones y cierre | Implementada; pendiente aplicar migración, escáner e impresora reales |
 | 4 | Proveedores, compras, recepción individual/múltiple, reposiciones, pagos desde fondos y cuentas pendientes | Pendiente |
 | 5 | Contabilidad comercial y servicios digitales: ganancias, gastos, reinversión, flujo, retiros y recargas telefónicas | Pendiente |
 | 6 | Estadísticas comerciales: períodos, productos más vendidos, rentabilidad, transacciones y horarios | Pendiente |
@@ -15,12 +15,13 @@
 | 10 | Reportes PDF, exportaciones, respaldos automatizados, restauración y archivado histórico | Pendiente |
 | 11 | Implementación final: migración, pruebas integrales, seguridad, rendimiento y operación real | Pendiente |
 
-## Condiciones para avanzar a la Fase 3.1
+## Condiciones para avanzar a la Fase 4
 
-1. Aplicar `20261203000000_foundation.sql` y `20261204000000_inventory.sql` en Supabase.
-2. Ejecutar `bootstrap.sql` y comprobar que existan las unidades base del espacio comercial.
-3. Crear usuarios ficticios con roles `store_admin`, `store_manager` y `store_cashier`.
-4. Verificar RLS real del catálogo, existencias, movimientos y tablas de costes.
-5. Probar dos movimientos simultáneos y confirmar que el stock nunca quede negativo.
-6. Confirmar con datos de prueba que el escáner USB/Bluetooth opera como teclado.
-7. Definir las cuentas/fondos físicos y reglas de apertura/cierre antes de programar cajas.
+1. Aplicar `20261205000000_commercial_pos.sql` en Supabase después de las migraciones anteriores.
+2. Crear una caja de ventas, abrir sesión y registrar una venta ficticia.
+3. Verificar descuento de inventario, cambio, saldo pendiente, devolución y cobro de fiado.
+4. Probar dos ventas simultáneas y confirmar que el stock nunca quede negativo.
+5. Verificar RLS real para `store_admin`, `store_manager` y `store_cashier`.
+6. Probar escáner USB/Bluetooth e impresora reales.
+7. Revisar la conciliación de apertura/cierre con efectivo contado.
+8. Definir proveedores, comprobantes y reglas de pago antes de programar compras.

@@ -79,4 +79,4 @@ Una ganancia no distribuida no debe aparecer automáticamente como ingreso famil
 
 La Fase 1 estableció fundamentos: autenticación, identidades, espacios, membresías, roles, protección de rutas, navegación, pruebas y documentación.
 
-La Fase 2 añade el módulo comercial de catálogo e inventario. El punto de venta, las cajas, las compras, los proveedores, las recargas, la contabilidad y las finanzas familiares/personales siguen pendientes.
+La Fase 2 añade el módulo comercial de catálogo e inventario. La Fase 3 añade caja, cuentas de efectivo, punto de venta, clientes, fiado, devoluciones, tickets y escáner comercial. Las compras, los proveedores, las recargas, la contabilidad y las finanzas familiares/personales siguen pendientes.
