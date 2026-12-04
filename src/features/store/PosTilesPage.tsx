@@ -177,7 +177,7 @@ export function PosTilesPage() {
               {tiles.map((tile) => (
                 <article key={tile.id} className="pos-product-card is-static">
                   <PosProductIcon icon={tile.icon_key ?? tile.product?.pos_icon_key} color={tile.color_key ?? tile.product?.pos_color_key} shape={tile.shape ?? tile.product?.pos_shape} />
-                  <strong>{tile.product?.name}</strong>
+                  <strong>{tile.display_name ?? tile.product?.name}</strong>
                   <span>{tile.presentation?.name ?? getPrimaryPresentation(tile.product!)?.name}</span>
                   <small>Página {tile.page_number} · Orden {tile.sort_order}</small>
                   {canManage ? <Button variant="ghost" onClick={() => void deletePosTile(workspace.id, tile.id).then(load).catch((err) => setError(readableError(err)))}>Quitar</Button> : null}

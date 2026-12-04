@@ -193,6 +193,7 @@ export interface ProductPosTile {
   workspace_id: string;
   product_id: string;
   presentation_id: string | null;
+  display_name: string | null;
   icon_key: string | null;
   color_key: string | null;
   shape: PosTileShape | null;

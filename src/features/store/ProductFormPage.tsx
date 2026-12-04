@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Card, Field, Loading } from '../../components/ui';
+import { Alert, Button, Field, Loading } from '../../components/ui';
 import {
   canManageInventory,
   newIdempotencyKey,
   presentationCost,
 } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
+import { fetchAllPosTiles, savePosTile, updateProductVisual } from '../../services/commercialService';
 import {
   fetchCategories,
   fetchProductDetail,
@@ -19,10 +20,12 @@ import type {
   EntityStatus,
   InventoryItemType,
   InventoryUnit,
+  PosTileShape,
   PresentationInput,
   ProductCategory,
 } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
+import { PosProductIcon } from './PosProductIcon';
 import { StoreShell } from './StoreShell';
 
 interface PresentationForm {
@@ -47,6 +50,33 @@ const emptyPresentation: PresentationForm = {
   status: 'active',
   barcodes: '',
 };
+
+interface TileForm {
+  id?: string;
+  enabled: boolean;
+  presentation_id: string;
+  short_name: string;
+  page_number: string;
+  sort_order: string;
+  icon_key: string;
+  color_key: string;
+  shape: PosTileShape;
+}
+
+const ICONS = ['box', 'bottle', 'food', 'service', 'tag', 'scale'];
+const COLORS = ['teal', 'blue', 'green', 'orange', 'purple', 'red', 'gray'];
+const SHAPES: PosTileShape[] = ['rounded', 'square', 'circle', 'pill'];
+
+const newTile = (): TileForm => ({
+  enabled: true,
+  presentation_id: '',
+  short_name: '',
+  page_number: '1',
+  sort_order: '0',
+  icon_key: 'box',
+  color_key: 'teal',
+  shape: 'rounded',
+});
 
 export function ProductFormPage() {
   const { workspace, role } = useWorkspaceOutletContext();
@@ -73,6 +103,7 @@ export function ProductFormPage() {
   const [initialCost, setInitialCost] = useState('');
   const [costJustification, setCostJustification] = useState('');
   const [presentations, setPresentations] = useState<PresentationForm[]>([{ ...emptyPresentation }]);
+  const [tiles, setTiles] = useState<TileForm[]>([]);
   const canManage = canManageInventory(role);
   const isDigital = itemType === 'digital_service';
 
@@ -86,10 +117,24 @@ export function ProductFormPage() {
       fetchCategories(workspace.id),
       fetchUnits(workspace.id),
       id ? fetchProductDetail(workspace.id, id, canManage) : Promise.resolve(null),
-    ]).then(([categoryRows, unitRows, detail]) => {
+      id ? fetchAllPosTiles(workspace.id) : Promise.resolve([]),
+    ]).then(([categoryRows, unitRows, detail, tileRows]) => {
       if (!active) return;
       setCategories(categoryRows);
       setUnits(unitRows);
+      if (id) {
+        setTiles(tileRows.filter((tile) => tile.product_id === id).map((tile) => ({
+          id: tile.id,
+          enabled: tile.status === 'active',
+          presentation_id: tile.presentation_id ?? '',
+          short_name: tile.display_name ?? '',
+          page_number: String(tile.page_number),
+          sort_order: String(tile.sort_order),
+          icon_key: tile.icon_key ?? detail?.pos_icon_key ?? 'box',
+          color_key: tile.color_key ?? detail?.pos_color_key ?? 'teal',
+          shape: tile.shape ?? detail?.pos_shape ?? 'rounded',
+        })));
+      }
       if (!categoryId && categoryRows[0]) setCategoryId(categoryRows[0].id);
       if (!baseUnitId && unitRows[0]) setBaseUnitId(unitRows[0].id);
       if (detail) {
@@ -127,6 +172,7 @@ export function ProductFormPage() {
 
   const hasInventoryHistory = Boolean(product && (product.movements?.length || product.stock > 0));
   const averageCost = product?.valuation?.average_cost ?? (initialCost ? Number(initialCost) : null);
+  const previewTile = tiles.find((tile) => tile.enabled);
   const invalidPrices = useMemo(() => presentations.filter((presentation) =>
     presentation.is_for_sale
     && presentation.sale_price !== ''
@@ -157,6 +203,10 @@ export function ProductFormPage() {
 
   const updatePresentation = (index: number, patch: Partial<PresentationForm>) => {
     setPresentations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  };
+
+  const updateTile = (index: number, patch: Partial<TileForm>) => {
+    setTiles((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
   };
 
   const submit = async (event: FormEvent) => {
@@ -214,6 +264,41 @@ export function ProductFormPage() {
         change_reason: editing ? 'Actualización de catálogo' : 'Registro inicial',
         idempotency_key: newIdempotencyKey(),
       });
+
+      const savedProduct = tiles.length ? await fetchProductDetail(workspace.id, productId, canManage) : null;
+      const defaultPresentation = savedProduct?.presentations.find((presentation) => presentation.is_primary) ?? savedProduct?.presentations[0];
+      const resolvePresentationId = (value: string) => {
+        if (value.startsWith('new:')) {
+          return savedProduct?.presentations[Number(value.slice(4))]?.id ?? defaultPresentation?.id ?? null;
+        }
+        return value || defaultPresentation?.id || null;
+      };
+      for (const tile of tiles) {
+        if (!tile.id && !tile.enabled) continue;
+        await savePosTile({
+          id: tile.id,
+          workspace_id: workspace.id,
+          product_id: productId,
+          presentation_id: resolvePresentationId(tile.presentation_id),
+          display_name: tile.short_name.trim() ? tile.short_name.trim() : undefined,
+          icon_key: tile.icon_key,
+          color_key: tile.color_key,
+          shape: tile.shape,
+          page_number: Math.max(1, Number(tile.page_number || 1)),
+          sort_order: Number(tile.sort_order || 0),
+          status: tile.enabled ? 'active' : 'inactive',
+        });
+      }
+      const primaryTile = tiles.find((tile) => tile.enabled);
+      if (primaryTile) {
+        await updateProductVisual({
+          workspace_id: workspace.id,
+          product_id: productId,
+          pos_icon_key: primaryTile.icon_key,
+          pos_color_key: primaryTile.color_key,
+          pos_shape: primaryTile.shape,
+        });
+      }
       navigate(`/app/tienda/catalogo/${productId}`);
     } catch (err) {
       setError(readableError(err));
@@ -223,7 +308,7 @@ export function ProductFormPage() {
 
   return (
     <StoreShell>
-      <div className="store-page">
+      <div className="store-page" data-scanner-dirty="true">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Catálogo</p>
@@ -238,8 +323,8 @@ export function ProductFormPage() {
 
       {!loading ? (
         <form className="product-form" onSubmit={submit}>
-          <Card>
-            <h3>Información general</h3>
+          <details className="card form-section" open>
+            <summary>Información general</summary>
             <div className="form-grid">
               <Field label="Nombre" htmlFor="product-name"><input id="product-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
               <Field label="Código interno" htmlFor="product-sku"><input id="product-sku" value={sku} onChange={(event) => setSku(event.target.value)} placeholder="Se genera automáticamente" /></Field>
@@ -273,10 +358,10 @@ export function ProductFormPage() {
             </div>
             <Field label="Alias" htmlFor="product-aliases"><input id="product-aliases" value={aliases} onChange={(event) => setAliases(event.target.value)} placeholder="Separados por comas" /></Field>
             <Field label="Descripción" htmlFor="product-description"><textarea id="product-description" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
-          </Card>
+          </details>
 
-          <Card>
-            <h3>Presentaciones y precios</h3>
+          <details className="card form-section" open>
+            <summary>Presentaciones y precios</summary>
             {presentations.map((presentation, index) => (
               <div className="presentation-editor" key={presentation.id ?? index}>
                 <div className="form-grid">
@@ -295,18 +380,58 @@ export function ProductFormPage() {
               </div>
             ))}
             <Button type="button" variant="secondary" onClick={() => setPresentations((current) => [...current, { ...emptyPresentation, is_primary: false }])}>Añadir presentación</Button>
-          </Card>
+          </details>
+
+          <details className="card form-section" open={tiles.length > 0}>
+            <summary>Personalización en el punto de venta</summary>
+            <p className="muted">Activa solo los productos frecuentes. Puedes crear tarjetas distintas para presentaciones existentes, por ejemplo libra y arroba.</p>
+            <div className="tile-config-grid">
+              <div className="tile-config-list">
+                {tiles.map((tile, index) => (
+                  <div key={tile.id ?? index} className="tile-config-item">
+                    <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => updateTile(index, { enabled: event.target.checked })} /> Mostrar como tarjeta rápida</label>
+                    <div className="form-grid">
+                      <Field label="Presentación" htmlFor={`tile-presentation-${index}`}>
+                        <select id={`tile-presentation-${index}`} value={tile.presentation_id} onChange={(event) => updateTile(index, { presentation_id: event.target.value })}>
+                          <option value="">Presentación principal</option>
+                          {presentations.map((presentation, presentationIndex) => <option key={presentation.id ?? `new-${presentationIndex}`} value={presentation.id ?? `new:${presentationIndex}`}>{presentation.name || `Presentación ${presentationIndex + 1}`}</option>)}
+                        </select>
+                      </Field>
+                      <Field label="Nombre corto" htmlFor={`tile-name-${index}`}><input id={`tile-name-${index}`} value={tile.short_name} onChange={(event) => updateTile(index, { short_name: event.target.value })} placeholder={name || 'Nombre del producto'} /></Field>
+                      <Field label="Icono" htmlFor={`tile-icon-${index}`}><select id={`tile-icon-${index}`} value={tile.icon_key} onChange={(event) => updateTile(index, { icon_key: event.target.value })}>{ICONS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+                      <Field label="Color" htmlFor={`tile-color-${index}`}><select id={`tile-color-${index}`} value={tile.color_key} onChange={(event) => updateTile(index, { color_key: event.target.value })}>{COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+                      <Field label="Forma" htmlFor={`tile-shape-${index}`}><select id={`tile-shape-${index}`} value={tile.shape} onChange={(event) => updateTile(index, { shape: event.target.value as PosTileShape })}>{SHAPES.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+                      <Field label="Grupo o pestaña" htmlFor={`tile-page-${index}`}><input id={`tile-page-${index}`} type="number" min="1" value={tile.page_number} onChange={(event) => updateTile(index, { page_number: event.target.value })} /></Field>
+                      <Field label="Orden" htmlFor={`tile-order-${index}`}><input id={`tile-order-${index}`} type="number" value={tile.sort_order} onChange={(event) => updateTile(index, { sort_order: event.target.value })} /></Field>
+                    </div>
+                    {!tile.id ? <Button type="button" variant="ghost" onClick={() => setTiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar tarjeta</Button> : null}
+                  </div>
+                ))}
+                <Button type="button" variant="secondary" onClick={() => setTiles((current) => [...current, newTile()])}>Añadir tarjeta rápida</Button>
+              </div>
+              <div className="tile-preview" aria-label="Vista previa de la tarjeta">
+                <span className="muted">Vista previa</span>
+                {previewTile ? (
+                  <>
+                    <PosProductIcon icon={previewTile.icon_key} color={previewTile.color_key} shape={previewTile.shape} />
+                    <strong>{previewTile.short_name || name || 'Producto'}</strong>
+                    <small>Grupo {previewTile.page_number}</small>
+                  </>
+                ) : <span className="muted">Sin tarjeta activa</span>}
+              </div>
+            </div>
+          </details>
 
           {!editing && !isDigital ? (
-            <Card>
-              <h3>Existencias iniciales</h3>
+            <details className="card form-section">
+              <summary>Inventario y costes iniciales</summary>
               <div className="form-grid">
                 <Field label="Cantidad en unidad base" htmlFor="initial-stock"><input id="initial-stock" type="number" min="0" step={itemType === 'physical_divisible' ? '0.001' : '1'} value={initialStock} onChange={(event) => setInitialStock(event.target.value)} /></Field>
                 <Field label="Coste por unidad base" htmlFor="initial-cost"><input id="initial-cost" type="number" min="0" step="0.000001" value={initialCost} onChange={(event) => setInitialCost(event.target.value)} /></Field>
                 <Field label="Justificación si el coste es cero" htmlFor="cost-justification"><input id="cost-justification" value={costJustification} onChange={(event) => setCostJustification(event.target.value)} /></Field>
               </div>
               <p className="muted">Si aún no conoces el coste, deja las existencias en cero y completa el coste al registrar la primera entrada.</p>
-            </Card>
+            </details>
           ) : null}
 
           <div className="button-row">

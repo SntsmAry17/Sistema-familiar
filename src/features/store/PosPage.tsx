@@ -27,9 +27,11 @@ import {
   fetchCashSessions,
   fetchCommercialOperation,
   fetchCustomers,
-  fetchPosTiles,
+  fetchAllPosTiles,
   fetchSaleDetail,
+  fetchTileSaleFrequencies,
   openCashSession,
+  savePosTile,
 } from '../../services/commercialService';
 import {
   fetchCatalog,
@@ -42,12 +44,15 @@ import type {
   CompleteSaleResult,
   Customer,
   ProductPosTile,
+  PosTileShape,
   SaleDetail,
   SalePaymentInput,
   SalePaymentMethod,
 } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
+import { DebtsPage } from './DebtsPage';
 import { PosProductIcon } from './PosProductIcon';
+import { ReturnsPage } from './ReturnsPage';
 import { SaleTicket } from './SaleTicket';
 import { StoreShell } from './StoreShell';
 import { useStoreScanner } from './ScannerContext';
@@ -58,6 +63,10 @@ interface PaymentRow {
   amount: string;
   cash_account_id: string;
 }
+
+const TILE_ICONS = ['box', 'bottle', 'food', 'service', 'tag', 'scale'];
+const TILE_COLORS = ['teal', 'blue', 'green', 'orange', 'purple', 'red', 'gray'];
+const TILE_SHAPES: PosTileShape[] = ['rounded', 'square', 'circle', 'pill'];
 
 function loadCart(workspaceId: string): PosCartLine[] {
   try {
@@ -83,6 +92,18 @@ export function PosPage() {
   const [sessionId, setSessionId] = useState('');
   const [tiles, setTiles] = useState<ProductPosTile[]>([]);
   const [tilePage, setTilePage] = useState(0);
+  const [tileSort, setTileSort] = useState<'custom' | 'alpha' | 'top' | 'favorites'>('custom');
+  const [organizingTiles, setOrganizingTiles] = useState(false);
+  const [tileDrafts, setTileDrafts] = useState<ProductPosTile[]>([]);
+  const [favoriteTileIds, setFavoriteTileIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem(`gestion-integral-pos-favorites:${workspace.id}`) ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [saleFrequencies, setSaleFrequencies] = useState<Record<string, number>>({});
+  const [operationMode, setOperationMode] = useState<'sale' | 'debt' | 'return'>('sale');
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [cart, setCart] = useState<PosCartLine[]>(() => loadCart(workspace.id));
   const [search, setSearch] = useState('');
@@ -110,16 +131,19 @@ export function PosPage() {
     }
     setLoading(true);
     try {
-      const [accountRows, sessionRows, tileRows, customerRows] = await Promise.all([
+      const [accountRows, sessionRows, tileRows, customerRows, frequencies] = await Promise.all([
         fetchCashAccounts(workspace.id),
         fetchCashSessions(workspace.id, true),
-        fetchPosTiles(workspace.id),
+        fetchAllPosTiles(workspace.id),
         fetchCustomers(workspace.id),
+        fetchTileSaleFrequencies(workspace.id).catch(() => ({})),
       ]);
       setAccounts(accountRows);
       setSessions(sessionRows);
       setTiles(tileRows);
+      setTileDrafts(tileRows);
       setCustomers(customerRows);
+      setSaleFrequencies(frequencies);
       setSessionId((current) => current || sessionRows[0]?.id || '');
       setOpenAccountId((current) => current || accountRows.find((account) => account.account_type === 'sales_drawer')?.id || accountRows[0]?.id || '');
     } catch (err) {
@@ -134,6 +158,10 @@ export function PosPage() {
   useEffect(() => {
     window.localStorage.setItem(scannerStorageKey(workspace.id), JSON.stringify(cart));
   }, [cart, workspace.id]);
+
+  useEffect(() => {
+    window.localStorage.setItem(`gestion-integral-pos-favorites:${workspace.id}`, JSON.stringify(favoriteTileIds));
+  }, [favoriteTileIds, workspace.id]);
 
   const addProduct = useCallback((product: NonNullable<ProductPosTile['product']>, presentationId?: string | null) => {
     const presentation = saleablePresentation(product, presentationId);
@@ -246,10 +274,25 @@ export function PosPage() {
       cash_account_id: row.cash_account_id || null,
     })), [paymentRows]);
   const summary = paymentSummary(total, payments);
-  const pages = [...new Set(tiles.map((tile) => tile.page_number))].sort((a, b) => a - b);
+  const activeTiles = tiles.filter((tile) => tile.status === 'active');
+  const sortedTiles = [...activeTiles].sort((a, b) => {
+    if (tileSort === 'alpha') return (a.display_name ?? a.product?.name ?? '').localeCompare(b.display_name ?? b.product?.name ?? '', 'es');
+    if (tileSort === 'top') {
+      const difference = (saleFrequencies[b.product_id] ?? 0) - (saleFrequencies[a.product_id] ?? 0);
+      return difference || (a.sort_order - b.sort_order);
+    }
+    return (a.page_number - b.page_number) || (a.sort_order - b.sort_order);
+  });
+  const favoriteTiles = sortedTiles.filter((tile) => favoriteTileIds.includes(tile.id));
+  const pages = [...new Set(sortedTiles.map((tile) => tile.page_number))].sort((a, b) => a - b);
   const currentPage = pages[Math.min(tilePage, Math.max(0, pages.length - 1))] ?? 1;
-  const visibleTiles = tiles.filter((tile) => tile.page_number === currentPage);
+  const visibleTiles = tileSort === 'favorites'
+    ? favoriteTiles
+    : tileSort === 'custom'
+      ? sortedTiles.filter((tile) => tile.page_number === currentPage)
+      : sortedTiles;
   const activeSession = sessions.find((session) => session.id === sessionId) ?? sessions[0];
+  const canOrganizeTiles = role === 'store_admin' || role === 'store_manager';
 
   const finishSale = async (result: CompleteSaleResult) => {
     const detail = await fetchSaleDetail(workspace.id, result.sale_id);
@@ -336,24 +379,79 @@ export function PosPage() {
     setPaymentRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
   };
 
+  const moveTile = (tileId: string, direction: -1 | 1) => {
+    setTileDrafts((current) => {
+      const next = [...current];
+      const index = next.findIndex((tile) => tile.id === tileId);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next.map((tile, tileIndex) => ({ ...tile, sort_order: tileIndex }));
+    });
+  };
+
+  const updateTileDraft = (tileId: string, patch: Partial<ProductPosTile>) => {
+    setTileDrafts((current) => current.map((tile) => tile.id === tileId ? { ...tile, ...patch } : tile));
+  };
+
+  const saveTileOrganization = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      for (const [index, tile] of tileDrafts.entries()) {
+        await savePosTile({
+          id: tile.id,
+          workspace_id: workspace.id,
+          product_id: tile.product_id,
+          presentation_id: tile.presentation_id,
+          display_name: tile.display_name,
+          icon_key: tile.icon_key,
+          color_key: tile.color_key,
+          shape: tile.shape,
+          page_number: tile.page_number,
+          sort_order: index,
+          status: tile.status,
+        });
+      }
+      setNotice('Organización de tarjetas guardada.');
+      setOrganizingTiles(false);
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const toggleFavoriteTile = (tileId: string) => {
+    setFavoriteTileIds((current) => current.includes(tileId) ? current.filter((id) => id !== tileId) : [...current, tileId]);
+  };
+
   return (
     <StoreShell>
-      <div className="pos-page" data-sale-workspace={workspace.id}>
-        <header className="page-heading">
-          <div>
-            <p className="eyebrow">Punto de venta</p>
-            <h2>Nueva venta</h2>
-            <p className="muted">
-              {activeSession
-                ? `Caja: ${activeSession.cash_account?.name ?? 'Seleccionada'} · fondo ${formatMoney(activeSession.opening_amount)}`
-                : 'Abre una caja antes de cobrar.'}
-            </p>
+      <div className="pos-page" data-sale-workspace={workspace.id} data-scanner-dirty={operationMode !== 'sale'}>
+        <Card className="pos-header-card">
+          <header className="page-heading">
+            <div>
+              <p className="eyebrow">Punto de venta</p>
+              <h2>{operationMode === 'sale' ? 'Nueva venta' : operationMode === 'debt' ? 'Cobrar fiado' : 'Devolución'}</h2>
+              <p className="muted">
+                {activeSession
+                  ? `Caja: ${activeSession.cash_account?.name ?? 'Seleccionada'} · fondo ${formatMoney(activeSession.opening_amount)}`
+                  : 'Abre una caja antes de cobrar.'}
+              </p>
+            </div>
+            <div className="button-row">
+              <span className="badge">Escáner: {scanner.enabled ? 'activo' : 'inactivo'}</span>
+              <Link className="button button-secondary" to="/app/tienda/ventas">Ventas</Link>
+            </div>
+          </header>
+          <div className="pos-mode-tabs" role="tablist" aria-label="Operación comercial">
+            <button type="button" className={`button button-secondary ${operationMode === 'sale' ? 'is-active' : ''}`} onClick={() => setOperationMode('sale')}>Nueva venta</button>
+            <button type="button" className={`button button-secondary ${operationMode === 'debt' ? 'is-active' : ''}`} onClick={() => setOperationMode('debt')}>Cobrar fiado</button>
+            <button type="button" className={`button button-secondary ${operationMode === 'return' ? 'is-active' : ''}`} onClick={() => setOperationMode('return')}>Devolución</button>
           </div>
-          <div className="button-row">
-            <span className="badge">Escáner: {scanner.enabled ? 'activo' : 'inactivo'}</span>
-            <Link className="button button-secondary" to="/app/tienda/ventas">Ventas</Link>
-          </div>
-        </header>
+        </Card>
 
         {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para registrar ventas.</Alert> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
@@ -366,7 +464,12 @@ export function PosPage() {
           </Alert>
         ) : null}
 
-        {loading ? <Loading label="Cargando punto de venta…" /> : null}
+        {operationMode === 'debt' ? <DebtsPage /> : null}
+        {operationMode === 'return' ? <ReturnsPage /> : null}
+
+        {operationMode === 'sale' ? (
+          <>
+            {loading ? <Loading label="Cargando punto de venta…" /> : null}
 
         {!loading && accounts.length === 0 ? (
           <Card>
@@ -450,21 +553,29 @@ export function PosPage() {
               <section>
                 <div className="pos-section-heading">
                   <h3>Accesos rápidos</h3>
-                  {pages.length > 1 ? (
-                    <div className="button-row">
-                      <Button variant="secondary" disabled={tilePage === 0} onClick={() => setTilePage((value) => value - 1)}>Anterior</Button>
-                      <span>Página {tilePage + 1} de {pages.length}</span>
-                      <Button variant="secondary" disabled={tilePage + 1 >= pages.length} onClick={() => setTilePage((value) => value + 1)}>Siguiente</Button>
-                    </div>
-                  ) : null}
+                  <div className="tile-sort-row">
+                    <select aria-label="Ordenar tarjetas" value={tileSort} onChange={(event) => setTileSort(event.target.value as typeof tileSort)}>
+                      <option value="custom">Orden personalizado</option>
+                      <option value="alpha">Alfabético</option>
+                      <option value="top">Más vendidos</option>
+                      <option value="favorites">Favoritos</option>
+                    </select>
+                    {canOrganizeTiles ? <Button variant="secondary" onClick={() => { setTileDrafts(tiles); setOrganizingTiles((value) => !value); }}>{organizingTiles ? 'Cerrar organización' : 'Organizar tarjetas'}</Button> : null}
+                  </div>
                 </div>
+                {tileSort === 'custom' && pages.length > 1 ? (
+                  <div className="pos-mode-tabs" aria-label="Páginas de tarjetas">
+                    {pages.map((page, index) => <button key={page} type="button" className={`button button-secondary ${index === tilePage ? 'is-active' : ''}`} onClick={() => setTilePage(index)}>Grupo {page}</button>)}
+                  </div>
+                ) : null}
                 {visibleTiles.length === 0 ? (
-                  <Alert tone="info">No hay tarjetas configuradas. Usa la búsqueda o configura accesos rápidos.</Alert>
+                  <Alert tone="info">{tileSort === 'favorites' ? 'Marca tarjetas como favoritas para verlas aquí.' : 'No hay tarjetas configuradas. Puedes activarlas desde el formulario del producto.'}</Alert>
                 ) : (
                   <div className="pos-card-grid">
                     {visibleTiles.map((tile) => {
                       const product = tile.product;
                       const presentation = tile.presentation ?? saleablePresentation(product);
+                      const favorite = favoriteTileIds.includes(tile.id);
                       return (
                         <button key={tile.id} type="button" className="pos-product-card" disabled={!product || !presentation?.is_for_sale} onClick={() => product && addProduct(product, presentation?.id)}>
                           <PosProductIcon
@@ -472,15 +583,53 @@ export function PosPage() {
                             color={tile.color_key ?? product?.pos_color_key}
                             shape={tile.shape ?? product?.pos_shape}
                           />
-                          <strong>{product?.name ?? 'Producto'}</strong>
+                          <strong>{tile.display_name ?? product?.name ?? 'Producto'}</strong>
                           <span>{presentation?.name ?? 'Sin presentación'}</span>
                           <b>{formatMoney(presentation?.sale_price)}</b>
-                          {product && product.item_type !== 'digital_service' ? <small>Stock: {formatQuantity(product.stock)}</small> : null}
+                          {favorite ? <small>Favorita</small> : product && product.item_type !== 'digital_service' ? <small>Stock: {formatQuantity(product.stock)}</small> : null}
                         </button>
                       );
                     })}
                   </div>
                 )}
+
+                {organizingTiles ? (
+                  <div className="tile-organizer">
+                    <div className="pos-section-heading">
+                      <div>
+                        <h3>Organizar tarjetas</h3>
+                        <p className="muted">Cambia el grupo, el orden o la visibilidad sin abrir cada producto.</p>
+                      </div>
+                      <Button loading={submitting} onClick={() => void saveTileOrganization()}>Guardar distribución</Button>
+                    </div>
+                    <div className="tile-admin-grid">
+                      {tileDrafts.map((tile, index) => {
+                        const product = tile.product;
+                        const presentation = tile.presentation ?? saleablePresentation(product);
+                        return (
+                          <article key={tile.id} className={`tile-admin-item ${tile.status !== 'active' ? 'is-hidden' : ''}`}>
+                            <div className="pos-product-card is-static">
+                              <PosProductIcon icon={tile.icon_key ?? product?.pos_icon_key} color={tile.color_key ?? product?.pos_color_key} shape={tile.shape ?? product?.pos_shape} />
+                              <strong>{tile.display_name ?? product?.name}</strong>
+                              <span>{presentation?.name}</span>
+                            </div>
+                            <div className="tile-controls">
+                              <button type="button" className="button button-secondary button-small" disabled={index === 0} onClick={() => moveTile(tile.id, -1)}>Subir</button>
+                              <button type="button" className="button button-secondary button-small" disabled={index === tileDrafts.length - 1} onClick={() => moveTile(tile.id, 1)}>Bajar</button>
+                              <label>Grupo <input type="number" min="1" value={tile.page_number} onChange={(event) => updateTileDraft(tile.id, { page_number: Number(event.target.value || 1) })} /></label>
+                              <label>Nombre <input value={tile.display_name ?? ''} onChange={(event) => updateTileDraft(tile.id, { display_name: event.target.value || null })} /></label>
+                              <label>Icono <select value={tile.icon_key ?? 'box'} onChange={(event) => updateTileDraft(tile.id, { icon_key: event.target.value })}>{TILE_ICONS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                              <label>Color <select value={tile.color_key ?? 'teal'} onChange={(event) => updateTileDraft(tile.id, { color_key: event.target.value })}>{TILE_COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                              <label>Forma <select value={tile.shape ?? 'rounded'} onChange={(event) => updateTileDraft(tile.id, { shape: event.target.value as PosTileShape })}>{TILE_SHAPES.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                              <button type="button" className="button button-ghost button-small" onClick={() => updateTileDraft(tile.id, { status: tile.status === 'active' ? 'inactive' : 'active' })}>{tile.status === 'active' ? 'Ocultar' : 'Mostrar'}</button>
+                              <button type="button" className="button button-ghost button-small" onClick={() => toggleFavoriteTile(tile.id)}>{favoriteTileIds.includes(tile.id) ? 'Quitar favorita' : 'Favorita'}</button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
               </section>
             </section>
 
@@ -566,6 +715,8 @@ export function PosPage() {
               ) : null}
             </aside>
           </div>
+        ) : null}
+          </>
         ) : null}
       </div>
       {lastSale ? <div className="print-area"><SaleTicket sale={lastSale} /></div> : null}

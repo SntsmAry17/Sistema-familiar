@@ -382,11 +382,42 @@ export async function fetchAllPosTiles(workspaceId: string): Promise<ProductPosT
   return hydrateTileProducts(workspaceId, (data ?? []) as ProductPosTile[]);
 }
 
+export async function fetchTileSaleFrequencies(workspaceId: string): Promise<Record<string, number>> {
+  const client = requireSupabase();
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: sales, error: salesError } = await client
+    .from('sales')
+    .select('id')
+    .eq('workspace_id', workspaceId)
+    .neq('status', 'returned')
+    .gte('completed_at', since)
+    .order('completed_at', { ascending: false })
+    .limit(500);
+  throwIfError(salesError);
+  const saleIds = ((sales ?? []) as Array<{ id: string }>).map((sale) => sale.id);
+  if (saleIds.length === 0) return {};
+
+  const { data: items, error: itemsError } = await client
+    .from('sale_items')
+    .select('product_id,quantity,returned_quantity')
+    .eq('workspace_id', workspaceId)
+    .in('sale_id', saleIds);
+  throwIfError(itemsError);
+
+  return ((items ?? []) as Array<{ product_id: string; quantity: number; returned_quantity: number }>)
+    .filter((item) => item.quantity > item.returned_quantity)
+    .reduce<Record<string, number>>((frequencies, item) => {
+      frequencies[item.product_id] = (frequencies[item.product_id] ?? 0) + 1;
+      return frequencies;
+    }, {});
+}
+
 export async function savePosTile(input: {
   id?: string;
   workspace_id: string;
   product_id: string;
   presentation_id?: string | null;
+  display_name?: string | null;
   icon_key?: string | null;
   color_key?: string | null;
   shape?: PosTileShape | null;
@@ -398,6 +429,7 @@ export async function savePosTile(input: {
   const values = {
     product_id: input.product_id,
     presentation_id: input.presentation_id || null,
+    ...(input.display_name !== undefined ? { display_name: input.display_name?.trim() || null } : {}),
     icon_key: input.icon_key || null,
     color_key: input.color_key || null,
     shape: input.shape || null,
