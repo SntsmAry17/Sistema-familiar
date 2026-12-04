@@ -47,6 +47,9 @@ const productBase: CatalogProduct = {
   presentations: [presentation],
   barcodes: [],
   stock: 20,
+  pos_icon_key: 'box',
+  pos_color_key: 'teal',
+  pos_shape: 'rounded',
 };
 
 describe('conversiones de inventario', () => {

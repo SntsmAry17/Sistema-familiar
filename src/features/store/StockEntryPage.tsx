@@ -6,7 +6,7 @@ import { fetchCatalog, findProductByBarcode, readableError } from '../../service
 import type { CatalogProduct } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { InventoryMovementModal } from './InventoryMovementModal';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 import { VoiceSearchButton } from './VoiceSearchButton';
 
 export function StockEntryPage() {
@@ -57,8 +57,8 @@ export function StockEntryPage() {
   };
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Entrada rápida</p>
@@ -111,6 +111,7 @@ export function StockEntryPage() {
           onSaved={() => { setSelected(null); setNotice('Existencias agregadas correctamente.'); setResults([]); }}
         />
       ) : null}
-    </div>
+      </div>
+    </StoreShell>
   );
 }

@@ -53,6 +53,9 @@ export interface Product {
   min_stock: number;
   status: EntityStatus;
   search_text: string;
+  pos_icon_key: string;
+  pos_color_key: string;
+  pos_shape: 'rounded' | 'square' | 'circle' | 'pill';
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -116,6 +119,7 @@ export interface InventoryMovement {
   created_by: string;
   created_at: string;
   operation_id: string | null;
+  sale_id: string | null;
 }
 
 export interface InventoryMovementCost {

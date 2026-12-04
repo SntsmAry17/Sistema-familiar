@@ -5,7 +5,7 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { fetchCategories, fetchUnits, readableError, saveCategory, saveUnit } from '../../services/inventoryService';
 import type { EntityStatus, InventoryUnit, ProductCategory } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 
 export function CategoriesPage() {
   const { workspace, role } = useWorkspaceOutletContext();
@@ -73,8 +73,8 @@ export function CategoriesPage() {
   };
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page" data-scanner-dirty={Boolean(editing || name || description || unitCode || unitName)}>
       <header className="page-heading">
         <div>
           <p className="eyebrow">Configuración</p>
@@ -134,6 +134,7 @@ export function CategoriesPage() {
           ) : null}
         </Card>
       </div>
-    </div>
+      </div>
+    </StoreShell>
   );
 }

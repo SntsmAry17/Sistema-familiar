@@ -1,0 +1,284 @@
+import type { EntityStatus } from './index';
+import type { CatalogProduct, ProductPresentation } from './inventory';
+
+export type CashAccountType = 'sales_drawer' | 'distributor_fund' | 'reserve' | 'bank' | 'other';
+export type CashSessionStatus = 'open' | 'closed';
+export type CashMovementType =
+  | 'manual_in'
+  | 'manual_out'
+  | 'transfer_in'
+  | 'transfer_out'
+  | 'sale_payment'
+  | 'sale_refund'
+  | 'debt_collection'
+  | 'adjustment';
+export type SaleStatus = 'completed' | 'partially_returned' | 'returned';
+export type SalePaymentMethod = 'cash' | 'card' | 'transfer' | 'other';
+export type CustomerDebtStatus = 'pending' | 'paid' | 'cancelled';
+export type PosTileShape = 'rounded' | 'square' | 'circle' | 'pill';
+
+export interface CashAccount {
+  id: string;
+  workspace_id: string;
+  name: string;
+  account_type: CashAccountType;
+  current_balance: number;
+  allow_negative: boolean;
+  status: EntityStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CashSession {
+  id: string;
+  workspace_id: string;
+  cash_account_id: string;
+  opening_amount: number;
+  expected_amount: number | null;
+  counted_amount: number | null;
+  difference_amount: number | null;
+  status: CashSessionStatus;
+  opened_by: string;
+  opened_at: string;
+  closed_by: string | null;
+  closed_at: string | null;
+  notes: string | null;
+  operation_id: string | null;
+}
+
+export interface CashSessionWithAccount extends CashSession {
+  cash_account?: CashAccount;
+}
+
+export interface CashMovement {
+  id: string;
+  workspace_id: string;
+  cash_account_id: string;
+  cash_session_id: string | null;
+  movement_type: CashMovementType;
+  amount: number;
+  related_account_id: string | null;
+  sale_id: string | null;
+  sale_return_id: string | null;
+  debt_payment_id: string | null;
+  transfer_group_id: string | null;
+  reason: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Customer {
+  id: string;
+  workspace_id: string;
+  name: string;
+  phone: string | null;
+  notes: string | null;
+  status: EntityStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Sale {
+  id: string;
+  workspace_id: string;
+  sale_number: number;
+  cash_session_id: string;
+  customer_id: string | null;
+  total_amount: number;
+  received_amount: number;
+  paid_amount: number;
+  change_amount: number;
+  balance_due: number;
+  status: SaleStatus;
+  notes: string | null;
+  created_by: string;
+  completed_at: string;
+  operation_id: string | null;
+}
+
+export interface SaleItem {
+  id: string;
+  workspace_id: string;
+  sale_id: string;
+  product_id: string;
+  presentation_id: string;
+  product_name: string;
+  presentation_name: string;
+  quantity: number;
+  conversion_factor: number;
+  base_quantity: number;
+  unit_price: number;
+  line_total: number;
+  returned_quantity: number;
+  movement_id: string | null;
+  created_at: string;
+}
+
+export interface SalePayment {
+  id: string;
+  workspace_id: string;
+  sale_id: string;
+  method: SalePaymentMethod;
+  amount: number;
+  cash_account_id: string | null;
+  cash_session_id: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface CustomerDebt {
+  id: string;
+  workspace_id: string;
+  sale_id: string;
+  customer_id: string;
+  original_amount: number;
+  remaining_amount: number;
+  status: CustomerDebtStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DebtPayment {
+  id: string;
+  workspace_id: string;
+  debt_id: string;
+  cash_account_id: string;
+  cash_session_id: string | null;
+  amount: number;
+  created_by: string;
+  created_at: string;
+}
+
+export interface SaleReturn {
+  id: string;
+  workspace_id: string;
+  sale_id: string;
+  total_return_amount: number;
+  cash_refund_amount: number;
+  credit_reduction_amount: number;
+  reason: string;
+  created_by: string;
+  created_at: string;
+  operation_id: string | null;
+}
+
+export interface SaleReturnItem {
+  id: string;
+  workspace_id: string;
+  return_id: string;
+  sale_item_id: string;
+  quantity: number;
+  base_quantity: number;
+  refund_amount: number;
+  movement_id: string | null;
+}
+
+export interface SaleRefund {
+  id: string;
+  workspace_id: string;
+  return_id: string;
+  method: SalePaymentMethod;
+  amount: number;
+  cash_account_id: string | null;
+  cash_session_id: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ProductPosTile {
+  id: string;
+  workspace_id: string;
+  product_id: string;
+  presentation_id: string | null;
+  icon_key: string | null;
+  color_key: string | null;
+  shape: PosTileShape | null;
+  page_number: number;
+  sort_order: number;
+  status: EntityStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  product?: CatalogProduct;
+  presentation?: ProductPresentation;
+}
+
+export interface ProductRequest {
+  id: string;
+  workspace_id: string;
+  barcode: string | null;
+  requested_name: string | null;
+  notes: string | null;
+  status: EntityStatus;
+  requested_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SaleDetail extends Sale {
+  items: SaleItem[];
+  payments: SalePayment[];
+  customer?: Customer;
+  cash_session?: CashSession;
+  returns: SaleReturn[];
+  return_items: SaleReturnItem[];
+}
+
+export interface SaleSummary extends Sale {
+  customer?: Customer;
+}
+
+export interface SaleLineInput {
+  product_id: string;
+  presentation_id: string;
+  quantity: number;
+  unit_price?: number | null;
+}
+
+export interface SalePaymentInput {
+  method: SalePaymentMethod;
+  amount: number;
+  cash_account_id?: string | null;
+}
+
+export interface CompleteSalePayload {
+  workspace_id: string;
+  cash_session_id: string;
+  customer_id?: string | null;
+  items: SaleLineInput[];
+  payments: SalePaymentInput[];
+  notes?: string;
+  idempotency_key: string;
+}
+
+export interface CompleteSaleResult {
+  sale_id: string;
+  sale_number: number;
+  total_amount: number;
+  received_amount: number;
+  paid_amount: number;
+  change_amount: number;
+  balance_due: number;
+}
+
+export interface ReturnLineInput {
+  sale_item_id: string;
+  quantity: number;
+}
+
+export interface ReturnSalePayload {
+  workspace_id: string;
+  sale_id: string;
+  cash_session_id?: string | null;
+  reason: string;
+  items: ReturnLineInput[];
+  idempotency_key: string;
+}
+
+export interface OperationStatusResult {
+  status: 'missing' | 'processing' | 'completed';
+  response?: CompleteSaleResult;
+}

@@ -5,7 +5,7 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { fetchCatalog, fetchMovements, readableError, type MovementListResult } from '../../services/inventoryService';
 import type { Product } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 
 const PAGE_SIZE = 30;
 
@@ -45,8 +45,8 @@ export function HistoryPage() {
   const totalPages = Math.max(1, Math.ceil((result?.total ?? 0) / PAGE_SIZE));
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Auditoría</p>
@@ -104,6 +104,7 @@ export function HistoryPage() {
         <span>Página {page + 1} de {totalPages} · {result?.total ?? 0} movimientos</span>
         <Button variant="secondary" disabled={page + 1 >= totalPages} onClick={() => setPage((value) => value + 1)}>Siguiente</Button>
       </footer>
-    </div>
+      </div>
+    </StoreShell>
   );
 }

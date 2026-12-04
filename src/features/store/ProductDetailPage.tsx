@@ -19,7 +19,7 @@ import { fetchProductDetail, readableError, type ProductDetail } from '../../ser
 import type { InventoryMovementType } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { InventoryMovementModal } from './InventoryMovementModal';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 
 type QuickAction = Exclude<InventoryMovementType, 'initial_inventory'>;
 const ACTIONS: QuickAction[] = ['stock_in', 'family_consumption', 'personal_consumption', 'internal_consumption', 'damaged', 'expired', 'lost', 'physical_count'];
@@ -50,16 +50,16 @@ export function ProductDetailPage() {
 
   useEffect(() => { void load(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [workspace.id, id, includeCosts]);
 
-  if (loading) return <div className="store-page"><StoreNav /><Loading label="Cargando producto…" /></div>;
-  if (error) return <div className="store-page"><StoreNav /><Alert tone="error">{error}</Alert></div>;
-  if (!product) return <div className="store-page"><StoreNav /><Alert tone="info">Producto no encontrado.</Alert></div>;
+  if (loading) return <StoreShell><Loading label="Cargando producto…" /></StoreShell>;
+  if (error) return <StoreShell><Alert tone="error">{error}</Alert></StoreShell>;
+  if (!product) return <StoreShell><Alert tone="info">Producto no encontrado.</Alert></StoreShell>;
 
   const state = getStockState(product);
   const presentationById = new Map(product.presentations.map((item) => [item.id, item]));
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page">
       {notice ? <Alert tone="success">{notice}</Alert> : null}
       <header className="page-heading">
         <div>
@@ -151,6 +151,7 @@ export function ProductDetailPage() {
       </div>
 
       {mode ? <InventoryMovementModal workspaceId={workspace.id} product={product} mode={mode} role={role} onClose={() => setMode(null)} onSaved={() => { setMode(null); setNotice('Movimiento registrado.'); void load(); }} /> : null}
-    </div>
+      </div>
+    </StoreShell>
   );
 }

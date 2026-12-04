@@ -5,6 +5,7 @@ import { getWorkspaceMembership, getWorkspaceForType } from '../../lib/access';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import type { WorkspaceOutletContext } from './workspaceContext';
 import type { WorkspaceType } from '../../types';
+import { StoreScannerProvider } from '../store/ScannerContext';
 
 export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
   const { user, workspaces, workspaceMemberships } = useAuth();
@@ -25,9 +26,15 @@ export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
 
   const outletContext: WorkspaceOutletContext = { workspace, role: membership.role };
 
-  return (
+  const content = (
     <WorkspaceLayout workspace={workspace} role={membership.role}>
       <Outlet context={outletContext} />
     </WorkspaceLayout>
   );
+
+  return type === 'store' ? (
+    <StoreScannerProvider workspace={workspace} role={membership.role}>
+      {content}
+    </StoreScannerProvider>
+  ) : content;
 }

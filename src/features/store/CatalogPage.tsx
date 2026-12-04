@@ -24,7 +24,7 @@ import {
 import type { CatalogProduct, InventoryMovementType, ProductCategory } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { InventoryMovementModal } from './InventoryMovementModal';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 import { VoiceSearchButton } from './VoiceSearchButton';
 
 const PAGE_SIZE = 20;
@@ -113,8 +113,8 @@ export function CatalogPage() {
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE)), [total]);
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Catálogo</p>
@@ -239,6 +239,7 @@ export function CatalogPage() {
           onSaved={() => { setAction(null); setNotice('Movimiento registrado.'); void load(); }}
         />
       ) : null}
-    </div>
+      </div>
+    </StoreShell>
   );
 }

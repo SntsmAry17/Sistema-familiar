@@ -23,7 +23,7 @@ import type {
   ProductCategory,
 } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 
 interface PresentationForm {
   id?: string;
@@ -149,10 +149,9 @@ export function ProductFormPage() {
 
   if (!canManage) {
     return (
-      <div className="store-page">
-        <StoreNav />
+      <StoreShell>
         <Alert tone="error">Tu rol permite consultar el catálogo, pero no crear ni modificar productos.</Alert>
-      </div>
+      </StoreShell>
     );
   }
 
@@ -223,8 +222,8 @@ export function ProductFormPage() {
   };
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Catálogo</p>
@@ -316,6 +315,7 @@ export function ProductFormPage() {
           </div>
         </form>
       ) : null}
-    </div>
+      </div>
+    </StoreShell>
   );
 }

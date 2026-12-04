@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import { fetchInventorySummary } from '../../services/inventoryService';
 import type { InventorySummary } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
-import { StoreNav } from './StoreNav';
+import { StoreShell } from './StoreShell';
 
 export function StorePage() {
   const { workspace, role } = useWorkspaceOutletContext();
@@ -30,8 +30,8 @@ export function StorePage() {
   }, [workspace.id]);
 
   return (
-    <div className="store-page">
-      <StoreNav />
+    <StoreShell>
+      <div className="store-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Tienda</p>
@@ -57,6 +57,16 @@ export function StorePage() {
       ) : null}
 
       <section className="module-grid">
+        <Link className="card module-card module-card-primary" to="/app/tienda/venta">
+          <h3>Nueva venta</h3>
+          <p className="muted">Cobra productos con tarjetas rápidas, escáner, pagos y fiado.</p>
+          <span className="button button-primary">Abrir POS</span>
+        </Link>
+        <Link className="card module-card" to="/app/tienda/caja">
+          <h3>Caja y fondos</h3>
+          <p className="muted">Abre caja, revisa saldos, mueve fondos y realiza el cierre.</p>
+          <span className="button button-secondary">Abrir</span>
+        </Link>
         <Link className="card module-card" to="/app/tienda/existencias">
           <h3>Agregar existencias</h3>
           <p className="muted">Busca un producto y registra mercancía adicional sin crear una compra comercial.</p>
@@ -82,6 +92,7 @@ export function StorePage() {
       <Alert tone="info">
         La entrada rápida actual solo modifica inventario y costes. El reabastecimiento con proveedores y descuento de fondos se habilitará en una fase posterior.
       </Alert>
-    </div>
+      </div>
+    </StoreShell>
   );
 }

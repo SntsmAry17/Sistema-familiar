@@ -14,6 +14,15 @@ import { ProductDetailPage } from './features/store/ProductDetailPage';
 import { StockEntryPage } from './features/store/StockEntryPage';
 import { CategoriesPage } from './features/store/CategoriesPage';
 import { HistoryPage } from './features/store/HistoryPage';
+import { PosPage } from './features/store/PosPage';
+import { CashPage } from './features/store/CashPage';
+import { SalesHistoryPage } from './features/store/SalesHistoryPage';
+import { CustomersPage } from './features/store/CustomersPage';
+import { DebtsPage } from './features/store/DebtsPage';
+import { ReturnsPage } from './features/store/ReturnsPage';
+import { PosTilesPage } from './features/store/PosTilesPage';
+import { AgendaPage } from './features/store/AgendaPage';
+import { PendingFeaturePage } from './features/store/PendingFeaturePage';
 import { FamilyPage } from './features/family/FamilyPage';
 import { PersonalPage } from './features/personal/PersonalPage';
 
@@ -32,6 +41,17 @@ export default function App() {
 
             <Route path="/app/tienda" element={<WorkspaceRoute type="store" />}>
               <Route index element={<StorePage />} />
+              <Route path="venta" element={<PosPage />} />
+              <Route path="ventas" element={<SalesHistoryPage />} />
+              <Route path="caja" element={<CashPage />} />
+              <Route path="caja/movimientos" element={<CashPage movementsOnly />} />
+              <Route path="caja/historial" element={<CashPage movementsOnly />} />
+              <Route path="clientes" element={<CustomersPage />} />
+              <Route path="fiado" element={<DebtsPage />} />
+              <Route path="devoluciones" element={<ReturnsPage />} />
+              <Route path="agenda" element={<AgendaPage />} />
+              <Route path="pos/tarjetas" element={<PosTilesPage />} />
+              <Route path="pendiente/:feature" element={<PendingFeaturePage />} />
               <Route path="catalogo" element={<CatalogPage />} />
               <Route path="catalogo/nuevo" element={<ProductFormPage />} />
               <Route path="catalogo/:id" element={<ProductDetailPage />} />
