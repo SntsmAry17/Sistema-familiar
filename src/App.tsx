@@ -1,0 +1,45 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './features/auth/AuthContext';
+import { LoginPage } from './features/auth/LoginPage';
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
+import { RequireAuth } from './features/auth/RequireAuth';
+import { DashboardPage } from './features/dashboard/DashboardPage';
+import { ProfilePage } from './features/dashboard/ProfilePage';
+import { WorkspaceRoute } from './features/workspaces/WorkspaceRoute';
+import { StorePage } from './features/store/StorePage';
+import { FamilyPage } from './features/family/FamilyPage';
+import { PersonalPage } from './features/personal/PersonalPage';
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/recuperar" element={<ForgotPasswordPage />} />
+          <Route path="/restablecer" element={<ResetPasswordPage />} />
+
+          <Route element={<RequireAuth />}>
+            <Route path="/app" element={<DashboardPage />} />
+            <Route path="/app/perfil" element={<ProfilePage />} />
+
+            <Route path="/app/tienda" element={<WorkspaceRoute type="store" />}>
+              <Route index element={<StorePage />} />
+            </Route>
+            <Route path="/app/familia" element={<WorkspaceRoute type="family" />}>
+              <Route index element={<FamilyPage />} />
+            </Route>
+            <Route path="/app/personal" element={<WorkspaceRoute type="personal" />}>
+              <Route index element={<PersonalPage />} />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/app" replace />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/app" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

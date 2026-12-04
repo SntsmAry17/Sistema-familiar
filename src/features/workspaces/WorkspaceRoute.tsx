@@ -1,0 +1,33 @@
+import { Link, Outlet } from 'react-router-dom';
+import { Alert } from '../../components/ui';
+import { useAuth } from '../auth/AuthContext';
+import { getWorkspaceMembership, getWorkspaceForType } from '../../lib/access';
+import { WorkspaceLayout } from './WorkspaceLayout';
+import type { WorkspaceOutletContext } from './workspaceContext';
+import type { WorkspaceType } from '../../types';
+
+export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
+  const { user, workspaces, workspaceMemberships } = useAuth();
+  const accessContext = { workspaces, workspaceMemberships };
+  const workspace = getWorkspaceForType(accessContext, type, user?.id);
+  const membership = workspace ? getWorkspaceMembership(accessContext, workspace.id) : undefined;
+
+  if (!workspace || !membership) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card" style={{ width: 'min(560px, 100%)' }}>
+          <Alert tone="error">No tienes acceso a este espacio de trabajo.</Alert>
+          <Link className="button button-primary" to="/app">Volver al panel</Link>
+        </section>
+      </main>
+    );
+  }
+
+  const outletContext: WorkspaceOutletContext = { workspace, role: membership.role };
+
+  return (
+    <WorkspaceLayout workspace={workspace} role={membership.role}>
+      <Outlet context={outletContext} />
+    </WorkspaceLayout>
+  );
+}
