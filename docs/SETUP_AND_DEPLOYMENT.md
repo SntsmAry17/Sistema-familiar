@@ -53,8 +53,9 @@ Abrir `http://localhost:5173`.
 ### Opción A: SQL Editor
 
 1. Abrir `SQL Editor`.
-2. Pegar el contenido de `supabase/migrations/20261203000000_foundation.sql`.
-3. Ejecutar.
+2. Ejecutar `supabase/migrations/20261203000000_foundation.sql`.
+3. Ejecutar `supabase/migrations/20261204000000_inventory.sql`.
+4. Después de `bootstrap.sql`, confirmar que `inventory_units` tenga unidades para el workspace `store`.
 
 ### Opción B: Supabase CLI
 

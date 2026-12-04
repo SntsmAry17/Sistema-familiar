@@ -143,3 +143,57 @@ Debe ejecutarse una sola vez en el SQL Editor de Supabase por el propietario del
 ## Verificación
 
 `supabase/tests/rls_phase1.sql` contiene consultas administrativas para revisar políticas, privilegios y RLS. Las pruebas de acceso reales con usuarios ficticios quedan pendientes hasta disponer de un proyecto Supabase de prueba.
+
+## Catálogo e inventario — Fase 2
+
+La migración `supabase/migrations/20261204000000_inventory.sql` añade:
+
+| Tabla | Propósito |
+|---|---|
+| `inventory_units` | Unidades base configurables por tienda (`unidad`, `lb`, `kg`, `l`, etc.) |
+| `product_categories` | Categorías por espacio comercial; nombre único sin distinguir mayúsculas |
+| `products` | Productos físicos y servicios digitales, SKU único, categoría, unidad base, mínimos y estado |
+| `product_presentations` | Nombre, factor de conversión, precio propio, disponibilidad y estado |
+| `product_barcodes` | Códigos únicos por tienda, asociados a producto y opcionalmente a una presentación |
+| `product_inventory` | Stock actual único por producto, siempre en unidad base |
+| `product_valuations` | Coste promedio, último coste, coste de referencia y estado del coste |
+| `inventory_operations` | Claves de idempotencia, hash de solicitud y respuesta |
+| `inventory_movements` | Auditoría de entradas, salidas, consumos, pérdidas y conteos |
+| `inventory_movement_costs` | Costes aplicados a movimientos; tabla restringida |
+| `product_price_changes` | Historial de cambios de precio por presentación |
+| `product_cost_changes` | Historial de cambios de coste y valoración |
+
+Las relaciones utilizan claves compuestas `(workspace_id, id)` para impedir que categorías, unidades, productos, presentaciones o movimientos se relacionen entre espacios distintos. Los códigos conservan ceros iniciales porque se almacenan como texto.
+
+### Reglas principales
+
+- Todo stock se almacena en unidad base.
+- Las presentaciones comparten el mismo inventario mediante `conversion_factor > 0`.
+- Cada presentación tiene su propio `sale_price`; nunca se recalcula automáticamente desde otra.
+- Productos `physical_discrete` no admiten fracciones; `physical_divisible` sí.
+- `digital_service` no tiene unidad base ni movimientos físicos.
+- Los movimientos guardan equivalencias y stock histórico; no se actualizan ni borran por la API.
+- El stock no puede quedar negativo por restricción y validación transaccional.
+- Un coste desconocido es `NULL`; un coste de cero solo se acepta con justificación.
+- El coste promedio se recalcula solo en entradas valoradas, no en salidas ordinarias.
+
+### Funciones transaccionales
+
+- `save_product(jsonb)`: creación/edición atómica del producto, presentaciones, códigos, valoración e inventario inicial.
+- `record_inventory_movement(jsonb)`: movimiento atómico con bloqueo del stock, idempotencia, conversiones, coste promedio y cambios de precio opcionales.
+- `get_inventory_summary(uuid)`: indicadores del panel; devuelve valor monetario solo a roles autorizados.
+- `claim_inventory_operation(...)`: uso interno para idempotencia.
+
+Todas validan `auth.uid()`, tipo de workspace, rol y relaciones antes de escribir.
+
+### RLS de Fase 2
+
+Los usuarios con acceso al workspace pueden leer unidades, categorías, productos, presentaciones, códigos, stock y movimientos no económicos.
+
+Solo `store_admin` y `store_manager` pueden:
+
+- Crear o editar categorías y unidades.
+- Ejecutar las RPC de catálogo e inventario.
+- Consultar `product_valuations`, `inventory_movement_costs` y `product_cost_changes`.
+
+No hay permisos directos `INSERT`, `UPDATE` ni `DELETE` sobre productos, presentaciones, códigos, stock, valoraciones, movimientos ni historiales. Las escrituras pasan por funciones controladas.

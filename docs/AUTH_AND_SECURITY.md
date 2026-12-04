@@ -39,9 +39,9 @@ La persistencia no evita expiración ni revocación. Si el refresh token expira,
 
 ### Tienda
 
-- `store_admin`
-- `store_manager`
-- `store_cashier`
+- `store_admin`: gestiona catálogo, presentaciones, precios, costes, existencias, ajustes, consumos, pérdidas, conteos e historial completo.
+- `store_manager`: actualmente dispone de los mismos permisos operativos de catálogo e inventario, incluidos costes. En una fase posterior puede subdividirse si se requiere un permiso financiero separado.
+- `store_cashier`: consulta productos activos, presentaciones, precios, códigos y existencias necesarias; no puede ejecutar movimientos ni leer tablas de costes.
 
 ### Familia
 
@@ -60,6 +60,8 @@ El espacio personal exige que `workspaces.owner_user_id` coincida con el usuario
 - RLS habilitado en todas las tablas privadas.
 - Políticas no recursivas mediante funciones `security definer` de solo lectura.
 - `authenticated` tiene permisos limitados: lectura y actualización solo de `profiles.display_name`.
+- En catálogo, solo hay escritura directa para categorías y unidades restringidas por RLS.
+- Productos, presentaciones, códigos, stock, costes y movimientos se escriben mediante RPC transaccionales.
 - No hay inserciones ni eliminaciones directas desde la API para tablas administrativas.
 - Los estados inactivos bloquean acceso en PostgreSQL.
 

@@ -2,46 +2,59 @@
 
 ## Estado actual
 
-- Rama de trabajo: `feature/phase-01-foundation`.
-- Fase actual: Fase 1, fundamentos de la plataforma.
-- Estado: implementación local completada y verificada mediante typecheck, pruebas unitarias y build.
-- Pendiente: configurar Supabase real, aplicar migración, crear usuarios ficticios y probar RLS contra la base de datos.
+- Rama de trabajo: `feature/phase-02-inventory`.
+- Fase actual: Fase 2, catálogo e inventario.
+- Estado: implementación local completada; typecheck, pruebas unitarias y build pasan.
+- Pendiente crítico: aplicar ambas migraciones a un Supabase de prueba y verificar RLS/RPC/concurrencia antes de datos reales.
 
 ## Funcionalidades completadas
 
-- Proyecto React + TypeScript estricto + Vite.
-- Supabase Auth integrado.
-- Login, logout, recuperación y restablecimiento de contraseña.
-- Opción de mantener sesión iniciada con almacenamiento diferenciado.
-- Contexto de autenticación y carga de contexto de acceso.
-- Protección de rutas.
-- Panel principal con tres tarjetas uniformes.
-- Rutas independientes:
-  - `/app/tienda`
-  - `/app/familia`
-  - `/app/personal`
-- Perfil de usuario con roles y membresías.
-- Modelo inicial: profiles, households, household_memberships, workspaces, workspace_memberships.
-- RLS, privilegios de tabla, triggers y funciones de autorización.
-- `robots.txt`, meta `noindex` y encabezados básicos para Cloudflare Pages.
-- Pruebas unitarias de sesión, autorización, errores y rutas.
-- Documentación completa en `docs/`.
+### Fase 1
+
+- React + TypeScript estricto + Vite.
+- Supabase Auth, login, logout, recuperación y restablecimiento.
+- Persistencia de sesión configurable.
+- Perfiles, hogares, workspaces, membresías y roles.
+- Protección de rutas y panel de tres espacios.
+- RLS base y procedimiento `bootstrap.sql`.
+
+### Fase 2
+
+- Unidades base configurables.
+- Categorías.
+- Productos físicos indivisibles/divisibles y servicios digitales.
+- Presentaciones con factor de conversión y precio independiente.
+- Códigos de barras únicos por tienda.
+- Stock único por producto en unidad base.
+- Inventario inicial.
+- Entrada rápida de existencias.
+- Ajustes, consumos familiares/personales/internos, daños, vencimientos y extravíos.
+- Conteo físico con detección de stock cambiado.
+- Coste promedio ponderado y valoración.
+- Historial de movimientos, precios y costes.
+- Búsqueda por texto normalizado, escáner tipo teclado y voz mediante Web Speech API.
+- Panel de indicadores.
+- RLS y RPC transaccionales con idempotencia.
 
 ## Archivos importantes
 
-- `src/App.tsx` — rutas principales.
-- `src/features/auth/AuthContext.tsx` — sesión y contexto de acceso.
-- `src/features/auth/LoginPage.tsx` — inicio de sesión.
-- `src/features/auth/RequireAuth.tsx` — protección de rutas.
-- `src/lib/supabase.ts` — cliente y almacenamiento de sesión.
-- `src/services/accessService.ts` — consultas de perfil y membresías.
-- `src/lib/access.ts` — resolución de acceso por tipo de workspace.
-- `src/features/dashboard/DashboardPage.tsx` — panel principal.
-- `src/features/dashboard/ProfilePage.tsx` — perfil.
-- `src/features/workspaces/WorkspaceRoute.tsx` — guardia por workspace.
-- `supabase/migrations/20261203000000_foundation.sql` — esquema y RLS.
-- `supabase/bootstrap.sql` — inicialización controlada.
-- `supabase/tests/rls_phase1.sql` — verificación administrativa de RLS.
+- `supabase/migrations/20261203000000_foundation.sql`
+- `supabase/migrations/20261204000000_inventory.sql`
+- `src/services/inventoryService.ts`
+- `src/lib/inventory.ts`
+- `src/types/inventory.ts`
+- `src/features/store/StorePage.tsx`
+- `src/features/store/CatalogPage.tsx`
+- `src/features/store/ProductFormPage.tsx`
+- `src/features/store/ProductDetailPage.tsx`
+- `src/features/store/InventoryMovementModal.tsx`
+- `src/features/store/StockEntryPage.tsx`
+- `src/features/store/CategoriesPage.tsx`
+- `src/features/store/HistoryPage.tsx`
+- `src/features/store/VoiceSearchButton.tsx`
+- `docs/INVENTORY.md`
+- `docs/INVENTORY_USER_GUIDE.md`
+- `docs/FUTURE_COMMERCIAL_REQUIREMENTS.md`
 
 ## Versiones principales
 
@@ -52,74 +65,74 @@
 - Supabase JS 2.119.2
 - Vitest 5.1.2
 
-Las versiones se ajustaron después de `npm audit` para eliminar vulnerabilidades conocidas y quedaron con 0 avisos.
-
 ## Decisiones técnicas
 
-- Una sola SPA para los tres espacios.
-- Autorización por workspace, no por pertenencia al hogar.
-- Espacio personal controlado por `owner_user_id` + `personal_owner`.
-- No hay backend propio en esta fase.
-- No se guardan datos comerciales en localStorage; solo tokens de sesión de Supabase.
-- La opción de persistencia usa `localStorage` vs `sessionStorage` mediante adaptador.
-- La administración directa de membresías no está abierta a usuarios normales.
+- El stock se guarda en unidad base, no por presentación.
+- Precio y equivalencia son independientes.
+- Costes se guardan en tablas restringidas; cajeros no los leen.
+- Las escrituras críticas usan RPC `security definer`, no inserciones directas.
+- `SELECT ... FOR UPDATE` serializa movimientos por producto.
+- `inventory_operations` proporciona idempotencia por workspace y clave.
+- Un coste desconocido es `NULL`; coste cero requiere justificación.
+- Servicios digitales no tienen inventario físico.
 
 ## Configuración externa necesaria
 
-1. Crear proyecto Supabase.
-2. Copiar `.env.example` a `.env.local` y completar valores.
-3. Aplicar la migración inicial.
-4. Deshabilitar registro público.
-5. Crear primer usuario Auth.
-6. Editar correo en `supabase/bootstrap.sql`.
-7. Ejecutar el bootstrap una sola vez.
-8. Probar login y acceso a los tres espacios.
+1. Crear/configurar proyecto Supabase.
+2. Aplicar `20261203000000_foundation.sql`.
+3. Aplicar `20261204000000_inventory.sql`.
+4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
+5. Verificar que `inventory_units` contenga las unidades predefinidas.
+6. Crear categorías y productos ficticios.
+7. Probar roles `store_admin`, `store_manager` y `store_cashier`.
 
 ## Pruebas realizadas
 
 - `npm run typecheck` — correcto.
-- `npm run test:run` — 13 pruebas aprobadas.
+- `npm run test:run` — 19 pruebas aprobadas.
 - `npm run build` — correcto.
-- `npm audit` — 0 vulnerabilidades.
 
 ## Pruebas pendientes
 
-- Login real contra Supabase.
-- Credenciales incorrectas reales.
-- Recuperación de contraseña con correo real.
-- Sesión tras recarga y reapertura del navegador.
-- Revocación de sesión.
-- RLS con dos usuarios ficticios.
-- Acceso simultáneo desde dos navegadores/dispositivos.
-- Navegación real entre espacios.
-- Revisión visual en teléfono, tablet y desktop.
-- Procedimiento completo de bootstrap en Supabase.
+- Aplicar migración en PostgreSQL real.
+- Ejecutar `bootstrap.sql`.
+- RLS con usuarios ficticios.
+- RPC de producto/movimiento con datos reales de prueba.
+- Concurrencia e idempotencia reales.
+- Escáner físico.
+- Reconocimiento de voz real.
+- Responsive en teléfono/tablet/computadora.
+- Revisión de SQL en Supabase antes de producción.
 
 ## Problemas conocidos
 
-- No hay proyecto Supabase configurado en el entorno actual.
-- No se verificaron políticas RLS con consultas reales.
-- No hay capturas ni pruebas visuales automatizadas.
-- No hay gestión visual de usuarios; la incorporación es administrativa.
-- La aplicación muestra marcadores de módulos futuros, no funciones comerciales.
+- La migración no fue ejecutada contra una base real; puede requerir ajustes SQL.
+- `store_manager` actualmente tiene los mismos permisos de costes que `store_admin`; puede subdividirse después.
+- El historial muestra ID de usuario abreviado porque `profiles` solo expone el perfil propio.
+- No hay gestión visual de usuarios ni asignación de roles.
+- El filtro por estado de stock se aplica en cliente dentro de la página solicitada.
 
 ## Siguiente fase recomendada
 
-Fase 2: catálogo de productos e inventario, pero solo después de:
+No iniciar Fase 3.1 hasta verificar la migración y RLS en Supabase de prueba.
 
-1. Configurar Supabase real.
-2. Ejecutar bootstrap.
-3. Crear usuarios ficticios.
-4. Probar RLS real.
-5. Definir reglas de productos, costes, categorías, códigos e inventario.
+Luego implementar Fase 3.1:
+
+- Cuentas/fondos físicos.
+- Caja de ventas.
+- Fondo de distribuidores.
+- Transferencias internas.
+- Entradas/salidas manuales.
+- Apertura, arqueo y estructura de cierre.
 
 ## Cómo continuar
 
-Leer en este orden:
+Leer:
 
 1. `README.md`
 2. `docs/ARCHITECTURE.md`
 3. `docs/DATABASE.md`
-4. `docs/AUTH_AND_SECURITY.md`
-5. `docs/SETUP_AND_DEPLOYMENT.md`
+4. `docs/INVENTORY.md`
+5. `docs/AUTH_AND_SECURITY.md`
 6. `docs/TESTING.md`
+7. `docs/FUTURE_COMMERCIAL_REQUIREMENTS.md`

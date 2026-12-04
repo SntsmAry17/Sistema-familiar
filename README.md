@@ -2,7 +2,7 @@
 
 Plataforma web privada para administrar una tienda familiar, las finanzas compartidas del hogar y las finanzas personales de sus integrantes.
 
-Esta versión corresponde a la **Fase 1: fundamentos de la plataforma**. Incluye autenticación, perfiles, espacios de trabajo, membresías, roles, navegación inicial y seguridad de base de datos. No implementa todavía catálogo, inventario, punto de venta ni operaciones financieras.
+La Fase 1 estableció la plataforma base. La **Fase 2** añade el módulo comercial inicial: catálogo, categorías, unidades base, presentaciones, conversiones, precios independientes, códigos de barras, existencias, movimientos, consumos, pérdidas, conteos físicos, búsqueda por texto/voz/escáner y valoración al coste promedio. Aún no implementa punto de venta, cajas, compras, proveedores ni operaciones financieras.
 
 ## Estado actual
 
@@ -21,6 +21,11 @@ Esta versión corresponde a la **Fase 1: fundamentos de la plataforma**. Incluye
 - Navegación inicial e identidad visual diferenciada por espacio.
 - Espacio personal restringido a su propietario.
 - Políticas RLS y permisos de tabla en PostgreSQL.
+- Catálogo con categorías, unidades, presentaciones, precios y códigos.
+- Inventario por unidad base con entradas, salidas, consumos, pérdidas y conteos.
+- Coste promedio ponderado e historial de precios/costes.
+- Operaciones transaccionales e idempotentes mediante funciones RPC.
+- Búsqueda por texto normalizado, código de barras y voz cuando el navegador lo permite.
 - Interfaz responsive en español.
 - Pruebas unitarias y de rutas.
 
@@ -76,7 +81,10 @@ npm run typecheck  # revisión estricta de TypeScript
 - `docs/ROADMAP.md` — plan por fases.
 - `docs/ARCHITECTURE.md` — arquitectura y decisiones técnicas.
 - `docs/DATABASE.md` — modelo de datos, migraciones y RLS.
+- `docs/INVENTORY.md` — arquitectura técnica del catálogo e inventario.
+- `docs/INVENTORY_USER_GUIDE.md` — guía de uso del catálogo e inventario.
 - `docs/AUTH_AND_SECURITY.md` — autenticación, sesiones, roles y administración inicial.
+- `docs/FUTURE_COMMERCIAL_REQUIREMENTS.md` — cajas, compras, ventas y recargas futuras.
 - `docs/SETUP_AND_DEPLOYMENT.md` — instalación, Supabase y despliegue en Cloudflare Pages.
 - `docs/TESTING.md` — pruebas ejecutadas y pendientes.
 - `docs/BACKUP_STRATEGY.md` — respaldo y estrategia futura de archivado.

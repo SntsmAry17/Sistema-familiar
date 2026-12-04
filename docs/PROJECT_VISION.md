@@ -30,7 +30,7 @@ Un mismo usuario puede tener roles distintos en cada espacio. Por ejemplo, puede
 
 ### Tienda
 
-Módulos futuros:
+Módulos implementados y futuros:
 
 - Catálogo, categorías, precios, costes y códigos de barras.
 - Inventario y movimientos.
@@ -75,6 +75,8 @@ Una ganancia no distribuida no debe aparecer automáticamente como ingreso famil
 - Los saldos del negocio no son automáticamente dinero disponible del hogar.
 - Las reglas financieras definitivas se especificarán antes de implementar contabilidad.
 
-## Alcance de esta fase
+## Alcance actual
 
-La Fase 1 solo establece fundamentos: autenticación, identidades, espacios, membresías, roles, protección de rutas, navegación inicial, pruebas básicas y documentación. Los módulos mostrados dentro de los espacios son marcadores de planificación y no contienen datos ficticios.
+La Fase 1 estableció fundamentos: autenticación, identidades, espacios, membresías, roles, protección de rutas, navegación, pruebas y documentación.
+
+La Fase 2 añade el módulo comercial de catálogo e inventario. El punto de venta, las cajas, las compras, los proveedores, las recargas, la contabilidad y las finanzas familiares/personales siguen pendientes.

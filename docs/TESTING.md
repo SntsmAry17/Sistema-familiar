@@ -15,10 +15,12 @@ npm run preview
 | Verificación | Resultado |
 |---|---|
 | `npm run typecheck` | Correcto |
-| `npm run test:run` | 13 pruebas aprobadas en 4 archivos |
+| `npm run test:run` | 19 pruebas aprobadas en 5 archivos |
 | `npm run build` | Correcto con Vite 6.4.6 |
 | `npm audit` | 0 vulnerabilidades reportadas |
-| Pruebas RLS reales | Pendientes por falta de proyecto Supabase configurado |
+| Pruebas RLS/integridad reales | Pendientes por falta de proyecto Supabase configurado |
+| Escáner físico USB/Bluetooth | Pendiente de dispositivo real |
+| Reconocimiento de voz real | Pendiente de navegador y micrófono reales |
 
 ## Pruebas implementadas
 
@@ -47,51 +49,61 @@ npm run preview
 - Redirección a login sin sesión.
 - Acceso con sesión y perfil activo.
 
-## Cobertura de requisitos
+### `src/lib/inventory.test.ts`
 
-| Requisito | Estado | Método |
-|---|---|---|
-| 1. Login válido | Pendiente de Supabase real | Integración manual/E2E |
-| 2. Credenciales incorrectas | Parcial | Mensaje unitario + integración pendiente |
-| 3. Cierre de sesión | Parcial | Implementado + integración pendiente |
-| 4. Protección de rutas | Implementado | Prueba unitaria y UI |
-| 5. Recuperar sesión tras actualizar | Implementado | Prueba de almacenamiento + verificación manual pendiente |
-| 6. Mantener sesión iniciada | Implementado | Prueba de almacenamiento |
-| 7. Sesión expirada/revocada | Parcial | Manejo implementado + integración pendiente |
-| 8. Acceso a tienda | Implementado en lógica/RLS | Prueba unitaria + RLS pendiente |
-| 9. Acceso a familia | Implementado en lógica/RLS | RLS pendiente |
-| 10. Acceso a personal | Implementado en lógica/RLS | Prueba unitaria + RLS pendiente |
-| 11. Bloquear personal ajeno | Implementado en lógica/RLS | Prueba unitaria + RLS pendiente |
-| 12. Bloquear otro grupo familiar | Implementado por RLS | RLS pendiente |
-| 13. Evitar escalamiento de privilegios | Implementado por privilegios/trigger | Prueba SQL pendiente |
-| 14. Membresía desactivada | Implementado en lógica/RLS | Prueba unitaria + RLS pendiente |
-| 15. Dos sesiones simultáneas | Arquitectura soportada | Integración manual pendiente |
-| 16. Cambiar espacio sin cerrar sesión | Implementado | Verificación manual pendiente |
-| 17. Responsive básico | Implementado | Revisión visual pendiente |
-| 18. Compilación y tipos | Correcto | `npm run typecheck`, `npm run build` |
+- Conversión de presentaciones a unidad base.
+- Coste promedio ponderado.
+- Coste equivalente de presentación.
+- Ganancia bruta y margen estimados.
+- Valoración de inventario.
+- Estados disponible, stock bajo, agotado, archivado y servicio.
+- Normalización de búsqueda con mayúsculas y tildes.
 
-## Pruebas RLS pendientes
+## Pruebas funcionales pendientes contra Supabase real
 
-Se requieren una base de datos Supabase de prueba y usuarios ficticios. Procedimiento propuesto:
+### Catálogo y presentaciones
 
-1. Crear dos usuarios Auth de prueba.
-2. Ejecutar `bootstrap.sql` para usuario A.
-3. Crear una membresía familiar o workspace controlada para usuario B.
-4. Ejecutar consultas con la clave `anon` y el JWT de cada usuario:
-   - `profiles`
-   - `households`
-   - `household_memberships`
-   - `workspaces`
-   - `workspace_memberships`
-5. Verificar que B no vea el espacio personal de A ni pueda escribir membresías.
-6. Desactivar una membresía y repetir consultas.
-7. Intentar inserciones/actualizaciones directas y confirmar rechazo.
+- Crear/editar categorías y evitar duplicados.
+- Crear productos sin código y conservar ceros iniciales.
+- Rechazar códigos duplicados.
+- Crear varias presentaciones y códigos.
+- Rechazar factores cero/negativos y fracciones inválidas.
+- Archivar productos elegibles y bloquear archivado con stock positivo.
+- Restringir cambio de unidad/factor con historial.
 
-`supabase/tests/rls_phase1.sql` incluye consultas administrativas para verificar RLS y privilegios.
+### Inventario y concurrencia
+
+- Inventario inicial.
+- Entradas rápidas por unidad/presentación.
+- Ajustes, consumos, daños, vencimientos, extravíos.
+- Conteos físicos y conflicto por stock cambiado.
+- Dos retiros simultáneos válidos.
+- Dos retiros simultáneos donde solo uno pueda completarse.
+- Idempotencia por reintento y rechazo de clave con parámetros distintos.
+- Rollback completo ante un cambio de precio inválido.
+
+### Seguridad
+
+- `store_cashier` no puede ejecutar RPC de modificación.
+- `store_cashier` no puede leer `product_valuations`, `inventory_movement_costs` ni `product_cost_changes`.
+- Usuario sin membresía no puede leer ni modificar el catálogo.
+- Membresía inactiva bloquea nuevas operaciones.
+- No se pueden relacionar productos, unidades o presentaciones de workspaces distintos.
+- Movimientos no pueden actualizarse ni borrarse por API.
+
+### Interfaz e integración
+
+- Login real, persistencia y rutas de la Fase 1.
+- Búsqueda por texto con tildes.
+- Escáner físico real.
+- Micrófono, permiso rechazado, cancelación y navegadores incompatibles.
+- Paginación, filtros y responsive.
+- Dos dispositivos trabajando simultáneamente.
+
+`supabase/tests/rls_phase1.sql` debe ampliarse con consultas equivalentes para las tablas de la Fase 2.
 
 ## Limitaciones
 
-- No hay proyecto Supabase real configurado en esta sesión.
-- No se ejecutaron pruebas E2E con navegador ni conexión Auth real.
-- No hay base de datos local Supabase/Docker configurada.
-- Las pruebas de regresión visual responsive son manuales y siguen pendientes.
+- La migración de inventario fue revisada estáticamente, pero todavía no se aplicó a PostgreSQL real.
+- Las funciones RPC deben probarse contra Supabase antes de cargar datos reales.
+- No se generaron datos comerciales reales ni ficticios masivos.

@@ -84,6 +84,22 @@ La base de datos aplica RLS mediante funciones `security definer` de solo lectur
 - **Sin librería de componentes:** reduce dependencias y tamaño; se usan componentes propios y variables CSS.
 - **Sin backend propio:** suficiente para la Fase 1; las operaciones transaccionales futuras se implementarán como funciones PostgreSQL controladas.
 
+## Módulo de catálogo e inventario
+
+La Fase 2 añade `src/features/store` con panel, catálogo, registro/edición, detalle, acciones rápidas, entrada de existencias, categorías/unidades e historial.
+
+El inventario se guarda siempre en la unidad base del producto. Las presentaciones (`product_presentations`) solo definen equivalencias, precio propio, disponibilidad y códigos; no crean stock separado. Los movimientos (`inventory_movements`) conservan la presentación, la cantidad introducida, el factor utilizado, la cantidad equivalente y el stock antes/después.
+
+Las operaciones críticas usan RPC `security definer`:
+
+- `save_product(jsonb)` crea/actualiza producto, presentaciones, códigos, valoración inicial y movimiento inicial en una transacción.
+- `record_inventory_movement(jsonb)` bloquea la fila de inventario, valida conversiones, impide stock negativo, registra el movimiento, actualiza coste promedio y puede aplicar cambios de precio confirmados.
+- `get_inventory_summary(uuid)` calcula indicadores sin exponer costes a roles no autorizados.
+
+`inventory_operations` guarda claves de idempotencia y el hash de la solicitud. Una clave repetida devuelve la respuesta original; una clave repetida con parámetros diferentes se rechaza.
+
+Los costes se separan en `product_valuations`, `inventory_movement_costs` y `product_cost_changes`. Estas tablas solo pueden leerse por roles con autorización de costes (`store_admin`, `store_manager`). Los cajeros consultan productos, precios, stock y movimientos sin ver costes.
+
 ## Operaciones futuras entre espacios
 
 Las transferencias entre tienda, familia y personal deberán implementarse como funciones PostgreSQL `security definer` explícitas o transacciones de base de datos con:
