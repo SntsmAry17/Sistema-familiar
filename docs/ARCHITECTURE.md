@@ -1,0 +1,108 @@
+# Arquitectura
+
+## Vista general
+
+La aplicación es una SPA React desplegable en Cloudflare Pages. Supabase proporciona autenticación, PostgreSQL y API PostgREST. No hay servidor Express ni servicios adicionales en esta fase.
+
+```text
+Navegador / tablet / teléfono
+        │
+        ▼
+React + TypeScript + Vite
+        │
+        ├── Supabase Auth
+        └── API PostgREST de Supabase
+                    │
+                    ▼
+            PostgreSQL + RLS
+```
+
+## Principios
+
+- Un solo inicio de sesión para todos los espacios.
+- Autorización por espacio de trabajo mediante membresías.
+- La base de datos es la frontera real de seguridad; la interfaz solo guía la navegación.
+- El frontend nunca usa `service_role`.
+- Datos de negocio en PostgreSQL centralizado; no se guardan datos comerciales en almacenamiento local.
+- Los módulos futuros se añadirán dentro de `src/features` sin cambiar la arquitectura base.
+
+## Estructura
+
+```text
+src/
+  app/                  # reservado para configuración de aplicación futura
+  components/           # componentes reutilizables de UI
+  layouts/              # layout principal autenticado
+  features/
+    auth/               # proveedor de sesión, páginas y servicios de autenticación
+    dashboard/          # panel principal y perfil
+    workspaces/         # layout y protección de espacios
+    store/              # navegación inicial del espacio comercial
+    family/             # navegación inicial del espacio familiar
+    personal/           # navegación inicial del espacio personal
+    users/              # gestión futura de usuarios
+  hooks/                # hooks compartidos futuros
+  lib/                  # configuración, acceso y cliente Supabase
+  services/             # acceso a datos
+  types/                # contratos TypeScript
+  styles/               # CSS global y variables
+public/                 # robots.txt y encabezados de Cloudflare Pages
+supabase/
+  migrations/           # esquema versionado
+  tests/                # consultas de verificación RLS
+docs/                   # documentación operativa
+```
+
+## Autenticación y sesión
+
+`AuthProvider` escucha `onAuthStateChange` de Supabase Auth, recupera la sesión con `getSession()` y carga el contexto de acceso desde PostgreSQL.
+
+La opción **Mantener sesión iniciada en este dispositivo** se implementa con un adaptador de almacenamiento:
+
+- Opción activada: tokens en `localStorage`; la sesión sobrevive a recargas y reapertura del navegador mientras siga válida.
+- Opción desactivada: tokens en `sessionStorage`; la sesión sobrevive a recargas del mismo tab, pero se pierde al cerrar el tab según el comportamiento estándar del navegador.
+
+La elección se registra en una clave no sensible. Al iniciar o cerrar sesión se eliminan tokens de Supabase de ambos almacenamientos para evitar resurrección de sesiones antiguas.
+
+## Autorización
+
+El contexto de acceso carga:
+
+- `profiles` del usuario autenticado.
+- `household_memberships` propias.
+- `workspace_memberships` propias.
+- `workspaces` accesibles según esas membresías.
+
+La base de datos aplica RLS mediante funciones `security definer` de solo lectura para evitar políticas recursivas. Los espacios personales exigen membresía activa, perfil activo, workspace activo y que `owner_user_id` coincida con el usuario.
+
+## Decisiones técnicas
+
+- **React 18 + TypeScript estricto:** equilibrio entre estabilidad, soporte y claridad.
+- **Vite 6.4.6:** build rápido, compatible con Vitest 5 y despliegue estático.
+- **React Router 7.18.7:** versión corregida contra avisos de seguridad, manteniendo modo declarativo.
+- **Supabase JS 2.119.2:** versión estable posterior al parche de `auth-js`.
+- **Sin librería de componentes:** reduce dependencias y tamaño; se usan componentes propios y variables CSS.
+- **Sin backend propio:** suficiente para la Fase 1; las operaciones transaccionales futuras se implementarán como funciones PostgreSQL controladas.
+
+## Operaciones futuras entre espacios
+
+Las transferencias entre tienda, familia y personal deberán implementarse como funciones PostgreSQL `security definer` explícitas o transacciones de base de datos con:
+
+- Validación del actor y del workspace origen.
+- Registro único de operación con clave de idempotencia.
+- Inserción relacionada en origen y destinos.
+- Auditoría de autorización y resultado.
+- Política de reintentos segura para evitar duplicados.
+- Acceso al destino mediado por la función, sin conceder lectura completa al actor.
+
+## Escalabilidad y concurrencia futuras
+
+Para ventas simultáneas y sesiones de caja se prevé:
+
+- Identificación de operador en cada operación.
+- Transacciones PostgreSQL atómicas.
+- Claves únicas de idempotencia por operación.
+- Índices y restricciones de stock/caja.
+- Actualización mediante suscripciones Realtime o refresco explícito.
+
+Nada de eso se implementa todavía.
