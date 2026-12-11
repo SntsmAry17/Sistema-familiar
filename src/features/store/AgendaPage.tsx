@@ -67,10 +67,10 @@ export function AgendaPage() {
             </Card>
 
             <Card>
-              <div className="pos-section-heading"><h3>Stock bajo</h3><span className="badge stock-low">{lowStock.length}</span></div>
+              <div className="pos-section-heading"><h3>Existencias bajas</h3><span className="badge stock-low">{lowStock.length}</span></div>
               <ul className="entity-list">
                 {lowStock.map((product) => <li key={product.id}><div><strong>{product.name}</strong><span>{formatQuantity(product.stock)} {product.unit?.code ?? ''} disponibles</span></div><span className="badge stock-low">Prioritario</span></li>)}
-                {lowStock.length === 0 ? <li><div><strong>No hay productos con stock bajo</strong><span>Los productos por debajo del mínimo aparecerán aquí.</span></div></li> : null}
+                {lowStock.length === 0 ? <li><div><strong>No hay productos con existencias bajas</strong><span>Los productos por debajo del mínimo aparecerán aquí.</span></div></li> : null}
               </ul>
             </Card>
 
@@ -90,7 +90,7 @@ export function AgendaPage() {
 
             <Card>
               <h3>Lista de compras</h3>
-              <p className="muted">La lista consolidada por proveedor y día de visita se implementará en la Fase 4. Por ahora, revisa agotados y stock bajo.</p>
+              <p className="muted">La lista consolidada por proveedor y día de visita se implementará en la Fase 4. Por ahora, revisa agotados y existencias bajas.</p>
               <span className="badge badge-pending">Pendiente</span>
             </Card>
           </div>

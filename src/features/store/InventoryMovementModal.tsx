@@ -132,9 +132,9 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
 
         <form onSubmit={submit} className="modal-form">
           <div className="inventory-preview">
-            <span>Stock actual: <strong>{formatQuantity(product.stock)}</strong></span>
+            <span>Existencias actuales: <strong>{formatQuantity(product.stock)}</strong></span>
             <span>Equivalente: <strong>{formatQuantity(baseQuantity)}</strong> {product.unit?.code ?? ''}</span>
-            <span>Stock resultante: <strong>{formatQuantity(stockAfter)}</strong></span>
+            <span>Existencias resultantes: <strong>{formatQuantity(stockAfter)}</strong></span>
           </div>
 
           <Field label="Presentación" htmlFor="movement-presentation">
@@ -160,27 +160,27 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
 
           {mode === 'stock_in' ? (
             <div className="form-grid">
-              <Field label="Coste por unidad base" htmlFor="movement-unit-cost">
+              <Field label="Precio de compra por unidad base" htmlFor="movement-unit-cost">
                 <input id="movement-unit-cost" type="number" min="0" step="0.000001" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
               </Field>
-              <Field label="Coste total recibido" htmlFor="movement-total-cost">
+              <Field label="Total pagado por la mercadería" htmlFor="movement-total-cost">
                 <input id="movement-total-cost" type="number" min="0" step="0.01" value={totalCost} onChange={(event) => setTotalCost(event.target.value)} />
               </Field>
               <label className="checkbox-field">
                 <input type="checkbox" checked={useLastCost} onChange={(event) => setUseLastCost(event.target.checked)} />
-                Usar último coste ({formatMoney(product.valuation?.last_purchase_cost)})
+                Usar último precio de compra ({formatMoney(product.valuation?.last_purchase_cost)})
               </label>
             </div>
           ) : null}
 
           {mode === 'physical_count' && product.valuation?.average_cost == null ? (
-            <Field label="Coste por unidad base de lo encontrado" htmlFor="count-cost">
+            <Field label="Precio de compra por unidad de lo encontrado" htmlFor="count-cost">
               <input id="count-cost" type="number" min="0" step="0.000001" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
             </Field>
           ) : null}
 
           {Number(unitCost || totalCost || 0) === 0 && (mode === 'stock_in' || (mode === 'physical_count' && stockAfter > product.stock)) ? (
-            <Field label="Justificación si el coste es cero" htmlFor="cost-justification">
+            <Field label="Justificación si el precio de compra es cero" htmlFor="cost-justification">
               <input id="cost-justification" value={costJustification} onChange={(event) => setCostJustification(event.target.value)} />
             </Field>
           ) : null}
@@ -211,7 +211,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
                       onChange={(event) => setPriceInputs((current) => ({ ...current, [item.id]: event.target.value }))}
                     />
                     {equivalentCost !== null && nextPrice < equivalentCost ? (
-                      <small className="warning-text">Precio inferior al coste equivalente ({formatMoney(equivalentCost)}).</small>
+                      <small className="warning-text">Precio inferior al precio de compra equivalente ({formatMoney(equivalentCost)}).</small>
                     ) : null}
                   </div>
                 );

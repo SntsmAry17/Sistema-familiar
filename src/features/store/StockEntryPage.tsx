@@ -95,8 +95,8 @@ export function StockEntryPage() {
               </div>
               <Button variant="primary" disabled={!canManage || product.item_type === 'digital_service'} onClick={() => setSelected(product)}>Agregar</Button>
             </div>
-            <p>Stock actual: <strong>{formatQuantity(product.stock)} {product.unit?.code}</strong></p>
-            {product.valuation ? <p className="muted">Último coste: {product.valuation.last_purchase_cost ?? 'No disponible'} · Promedio: {product.valuation.average_cost ?? 'No disponible'}</p> : null}
+            <p>Existencias actuales: <strong>{formatQuantity(product.stock)} {product.unit?.code}</strong></p>
+            {product.valuation ? <p className="muted">Último precio de compra: {product.valuation.last_purchase_cost ?? 'No disponible'} · Promedio: {product.valuation.average_cost ?? 'No disponible'}</p> : null}
           </article>
         ))}
       </section>

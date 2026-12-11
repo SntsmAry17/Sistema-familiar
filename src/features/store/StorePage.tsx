@@ -103,7 +103,7 @@ export function StorePage() {
                 <h3>Iniciar una nueva venta</h3>
                 <p className="muted">Cobra con tarjetas rápidas, escáner, pagos mixtos o saldo pendiente.</p>
               </div>
-              <span className="button"><ShoppingCart size={20} aria-hidden /> Abrir punto de venta</span>
+              <span className="button"><ShoppingCart size={20} aria-hidden /> Iniciar nueva venta</span>
             </Link>
 
             <section className="dashboard-metrics" aria-label="Resumen de la jornada">
@@ -124,7 +124,7 @@ export function StorePage() {
                     <div className="pending-item"><div><strong>{data.summary.out_of_stock} productos agotados</strong><p className="muted">Revisa existencias antes de continuar vendiendo.</p></div><span className="badge stock-out">Urgente</span></div>
                   ) : null}
                   {data?.summary && data.summary.low_stock > 0 ? (
-                    <div className="pending-item"><div><strong>{data.summary.low_stock} productos con stock bajo</strong><p className="muted">Considera agregarlos a la lista de compras.</p></div><span className="badge stock-low">Prioritario</span></div>
+                    <div className="pending-item"><div><strong>{data.summary.low_stock} productos con existencias bajas</strong><p className="muted">Considera agregarlos a la lista de compras.</p></div><span className="badge stock-low">Prioritario</span></div>
                   ) : null}
                   {pendingRequests.slice(0, 4).map((request) => (
                     <div className="pending-item" key={request.id}><div><strong>{request.barcode ?? request.requested_name ?? 'Solicitud'}</strong><p className="muted">Solicitud registrada {new Date(request.created_at).toLocaleDateString('es-SV')}</p></div><span className="badge">Pendiente</span></div>

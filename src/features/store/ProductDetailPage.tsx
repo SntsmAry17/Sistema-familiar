@@ -74,10 +74,10 @@ export function ProductDetailPage() {
       </header>
 
       <section className="summary-grid">
-        <Card><span className="summary-value">{product.item_type === 'digital_service' ? 'No aplica' : formatQuantity(product.stock)}</span><span className="summary-label">Stock {product.unit?.code}</span></Card>
-        <Card><span className="summary-value">{formatQuantity(product.min_stock)}</span><span className="summary-label">Stock mínimo</span></Card>
-        <Card><span className="summary-value">{includeCosts ? formatMoney(product.valuation?.average_cost) : 'Restringido'}</span><span className="summary-label">Coste promedio</span></Card>
-        <Card><span className="summary-value">{includeCosts ? formatMoney(product.valuation?.last_purchase_cost) : 'Restringido'}</span><span className="summary-label">Último coste</span></Card>
+        <Card><span className="summary-value">{product.item_type === 'digital_service' ? 'No aplica' : formatQuantity(product.stock)}</span><span className="summary-label">Existencias {product.unit?.code}</span></Card>
+        <Card><span className="summary-value">{formatQuantity(product.min_stock)}</span><span className="summary-label">Existencias mínimas</span></Card>
+        <Card><span className="summary-value">{includeCosts ? formatMoney(product.valuation?.average_cost) : 'Restringido'}</span><span className="summary-label">Precio de compra promedio</span></Card>
+        <Card><span className="summary-value">{includeCosts ? formatMoney(product.valuation?.last_purchase_cost) : 'Restringido'}</span><span className="summary-label">Último precio de compra</span></Card>
       </section>
 
       <section className="quick-actions detail-actions">
@@ -92,7 +92,7 @@ export function ProductDetailPage() {
         <Card>
           <h3>Presentaciones</h3>
           <div className="table-wrap"><table>
-            <thead><tr><th>Nombre</th><th>Equivale a</th><th>Precio</th>{includeCosts ? <th>Coste</th> : null}{includeCosts ? <th>Margen</th> : null}<th>Códigos</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Nombre</th><th>Cantidad que contiene</th><th>Precio</th>{includeCosts ? <th>Precio de compra</th> : null}{includeCosts ? <th>Margen</th> : null}<th>Códigos</th><th>Estado</th></tr></thead>
             <tbody>
               {product.presentations.map((presentation) => {
                 const cost = presentationCost(presentation, product.valuation?.average_cost);
@@ -119,7 +119,7 @@ export function ProductDetailPage() {
       <Card>
         <h3>Movimientos</h3>
         <div className="table-wrap"><table>
-          <thead><tr><th>Fecha</th><th>Tipo</th><th>Presentación</th><th>Cantidad</th><th>Antes</th><th>Después</th>{includeCosts ? <th>Coste</th> : null}<th>Motivo</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Presentación</th><th>Cantidad</th><th>Antes</th><th>Después</th>{includeCosts ? <th>Precio de compra</th> : null}<th>Motivo</th></tr></thead>
           <tbody>
             {product.movements.map((movement) => {
               const cost = product.movementCosts[movement.id];
@@ -141,7 +141,7 @@ export function ProductDetailPage() {
         </Card>
         {includeCosts ? (
           <Card>
-            <h3>Cambios de coste</h3>
+            <h3>Cambios de precio de compra</h3>
             <ul className="entity-list">
               {product.costChanges.map((change) => <li key={change.id}><div><strong>{change.change_type}</strong><span>{formatMoney(change.old_value)} → {formatMoney(change.new_value)}</span></div><span>{new Date(change.created_at).toLocaleDateString('es-SV')}</span></li>)}
               {product.costChanges.length === 0 ? <li><div><strong>Sin cambios</strong></div></li> : null}

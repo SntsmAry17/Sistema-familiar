@@ -68,6 +68,8 @@ const TILE_ICONS = ['box', 'bottle', 'food', 'service', 'tag', 'scale'];
 const TILE_COLORS = ['teal', 'blue', 'green', 'orange', 'purple', 'red', 'gray'];
 const TILE_SHAPES: PosTileShape[] = ['rounded', 'square', 'circle', 'pill'];
 
+const isBulkTile = (tile: ProductPosTile) => tile.product?.item_type === 'physical_divisible';
+
 function loadCart(workspaceId: string): PosCartLine[] {
   try {
     const raw = window.localStorage.getItem(scannerStorageKey(workspaceId));
@@ -95,6 +97,7 @@ export function PosPage() {
   const [tileSort, setTileSort] = useState<'custom' | 'alpha' | 'top' | 'favorites'>('custom');
   const [organizingTiles, setOrganizingTiles] = useState(false);
   const [tileDrafts, setTileDrafts] = useState<ProductPosTile[]>([]);
+  const [selectedBulkTile, setSelectedBulkTile] = useState<ProductPosTile | null>(null);
   const [favoriteTileIds, setFavoriteTileIds] = useState<string[]>(() => {
     try {
       return JSON.parse(window.localStorage.getItem(`gestion-integral-pos-favorites:${workspace.id}`) ?? '[]') as string[];
@@ -110,6 +113,7 @@ export function PosPage() {
   const [barcode, setBarcode] = useState('');
   const [results, setResults] = useState<ProductPosTile['product'][]>([]);
   const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([{ method: 'cash', amount: '', cash_account_id: '' }]);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [customerId, setCustomerId] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -141,7 +145,7 @@ export function PosPage() {
       setAccounts(accountRows);
       setSessions(sessionRows);
       setTiles(tileRows);
-      setTileDrafts(tileRows);
+      setTileDrafts(tileRows.filter((tile) => !isBulkTile(tile)));
       setCustomers(customerRows);
       setSaleFrequencies(frequencies);
       setSessionId((current) => current || sessionRows[0]?.id || '');
@@ -274,8 +278,22 @@ export function PosPage() {
       cash_account_id: row.cash_account_id || null,
     })), [paymentRows]);
   const summary = paymentSummary(total, payments);
+
+  useEffect(() => {
+    if (!checkoutOpen) return;
+    setPaymentRows((current) => current.length === 1 && current[0].method === 'cash' ? [{ ...current[0], amount: total.toFixed(2) }] : current);
+  }, [checkoutOpen, total]);
+
   const activeTiles = tiles.filter((tile) => tile.status === 'active');
-  const sortedTiles = [...activeTiles].sort((a, b) => {
+  const bulkGroups = useMemo(() => {
+    const groups = new Map<string, ProductPosTile[]>();
+    activeTiles.filter(isBulkTile).forEach((tile) => {
+      const current = groups.get(tile.product_id) ?? [];
+      groups.set(tile.product_id, [...current, tile]);
+    });
+    return [...groups.values()].map((group) => [...group].sort((a, b) => (a.page_number - b.page_number) || (a.sort_order - b.sort_order)));
+  }, [activeTiles]);
+  const sortedTiles = [...activeTiles].filter((tile) => !isBulkTile(tile)).sort((a, b) => {
     if (tileSort === 'alpha') return (a.display_name ?? a.product?.name ?? '').localeCompare(b.display_name ?? b.product?.name ?? '', 'es');
     if (tileSort === 'top') {
       const difference = (saleFrequencies[b.product_id] ?? 0) - (saleFrequencies[a.product_id] ?? 0);
@@ -291,6 +309,9 @@ export function PosPage() {
     : tileSort === 'custom'
       ? sortedTiles.filter((tile) => tile.page_number === currentPage)
       : sortedTiles;
+  const bulkOptions = selectedBulkTile?.product?.presentations
+    .filter((presentation) => presentation.status === 'active' && presentation.is_for_sale && presentation.sale_price !== null)
+    .sort((a, b) => a.conversion_factor - b.conversion_factor) ?? [];
   const activeSession = sessions.find((session) => session.id === sessionId) ?? sessions[0];
   const canOrganizeTiles = role === 'store_admin' || role === 'store_manager';
 
@@ -301,6 +322,7 @@ export function PosPage() {
     setSearch('');
     setBarcode('');
     setPaymentRows([{ method: 'cash', amount: '', cash_account_id: '' }]);
+    setCheckoutOpen(false);
     setCustomerId('');
     setNotes('');
     setPendingSale(null);
@@ -377,6 +399,11 @@ export function PosPage() {
 
   const updatePayment = (index: number, patch: Partial<PaymentRow>) => {
     setPaymentRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
+  };
+
+  const openCheckout = () => {
+    setCheckoutOpen(true);
+    setPaymentRows((current) => current.length ? current.map((row, index) => index === 0 && row.amount.trim() === '' ? { ...row, method: 'cash', amount: total.toFixed(2) } : row) : [{ method: 'cash', amount: total.toFixed(2), cash_account_id: '' }]);
   };
 
   const moveTile = (tileId: string, direction: -1 | 1) => {
@@ -469,7 +496,7 @@ export function PosPage() {
 
         {operationMode === 'sale' ? (
           <>
-            {loading ? <Loading label="Cargando punto de venta…" /> : null}
+            {loading ? <Loading label="Cargando nueva venta…" /> : null}
 
         {!loading && accounts.length === 0 ? (
           <Card>
@@ -530,6 +557,55 @@ export function PosPage() {
                 </div>
               </Card>
 
+              <section className="fixed-access-section">
+                <div className="pos-section-heading">
+                  <h3>Accesos fijos</h3>
+                  <p className="muted">Granos y servicios frecuentes conservan su posición.</p>
+                </div>
+                <div className="pos-card-grid">
+                  {bulkGroups.map((group) => {
+                    const tile = group[0];
+                    const product = tile.product;
+                    const saleOptions = product?.presentations.filter((presentation) => presentation.status === 'active' && presentation.is_for_sale && presentation.sale_price !== null).sort((a, b) => a.conversion_factor - b.conversion_factor) ?? [];
+                    return (
+                      <button key={tile.product_id} type="button" className="pos-product-card pos-fixed-card" disabled={!product || saleOptions.length === 0} onClick={() => setSelectedBulkTile(tile)}>
+                        <PosProductIcon icon={tile.icon_key ?? product?.pos_icon_key ?? 'scale'} color={tile.color_key ?? product?.pos_color_key} shape={tile.shape ?? product?.pos_shape} />
+                        <strong>{tile.display_name ?? product?.name ?? 'Grano'}</strong>
+                        <span>{saleOptions.length} presentaciones</span>
+                        <small>Desde {formatMoney(saleOptions[0]?.sale_price)}</small>
+                      </button>
+                    );
+                  })}
+                  <button type="button" className="pos-product-card pos-fixed-card is-pending" disabled aria-label="Recargas telefónicas pendientes">
+                    <PosProductIcon icon="service" color="blue" shape="rounded" />
+                    <strong>Recargas</strong>
+                    <span>Próximamente</span>
+                    <small>Saldo y proveedores pendientes</small>
+                  </button>
+                </div>
+                {selectedBulkTile?.product ? (
+                  <div className="bulk-presentation-selector" role="dialog" aria-label={`Presentaciones de ${selectedBulkTile.product.name}`}>
+                    <div className="pos-section-heading">
+                      <div>
+                        <h3>{selectedBulkTile.display_name ?? selectedBulkTile.product.name}</h3>
+                        <p className="muted">Elige la cantidad que se agregará al ticket.</p>
+                      </div>
+                      <Button variant="ghost" onClick={() => setSelectedBulkTile(null)}>Cerrar</Button>
+                    </div>
+                    <div className="bulk-presentation-grid">
+                      {bulkOptions.map((presentation) => (
+                        <button key={presentation.id} type="button" onClick={() => { addProduct(selectedBulkTile.product!, presentation.id); setSelectedBulkTile(null); }}>
+                          <strong>{presentation.name}</strong>
+                          <span>{formatQuantity(presentation.conversion_factor)} {selectedBulkTile.product?.unit?.code ?? ''}</span>
+                          <b>{formatMoney(presentation.sale_price)}</b>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="future-inventory-note">La separación entre sacos completos y grano abierto está pendiente; esta selección usa las existencias totales registradas.</p>
+                  </div>
+                ) : null}
+              </section>
+
               {results.length > 0 ? (
                 <section>
                   <h3>Resultados</h3>
@@ -552,7 +628,7 @@ export function PosPage() {
 
               <section>
                 <div className="pos-section-heading">
-                  <h3>Accesos rápidos</h3>
+                  <h3>Productos frecuentes</h3>
                   <div className="tile-sort-row">
                     <select aria-label="Ordenar tarjetas" value={tileSort} onChange={(event) => setTileSort(event.target.value as typeof tileSort)}>
                       <option value="custom">Orden personalizado</option>
@@ -560,7 +636,7 @@ export function PosPage() {
                       <option value="top">Más vendidos</option>
                       <option value="favorites">Favoritos</option>
                     </select>
-                    {canOrganizeTiles ? <Button variant="secondary" onClick={() => { setTileDrafts(tiles); setOrganizingTiles((value) => !value); }}>{organizingTiles ? 'Cerrar organización' : 'Organizar tarjetas'}</Button> : null}
+                    {canOrganizeTiles ? <Button variant="secondary" onClick={() => { setTileDrafts(tiles.filter((tile) => !isBulkTile(tile))); setOrganizingTiles((value) => !value); }}>{organizingTiles ? 'Cerrar organización' : 'Organizar tarjetas'}</Button> : null}
                   </div>
                 </div>
                 {tileSort === 'custom' && pages.length > 1 ? (
@@ -586,7 +662,7 @@ export function PosPage() {
                           <strong>{tile.display_name ?? product?.name ?? 'Producto'}</strong>
                           <span>{presentation?.name ?? 'Sin presentación'}</span>
                           <b>{formatMoney(presentation?.sale_price)}</b>
-                          {favorite ? <small>Favorita</small> : product && product.item_type !== 'digital_service' ? <small>Stock: {formatQuantity(product.stock)}</small> : null}
+                          {favorite ? <small>Favorita</small> : product && product.item_type !== 'digital_service' ? <small>Existencias: {formatQuantity(product.stock)}</small> : null}
                         </button>
                       );
                     })}
@@ -661,47 +737,62 @@ export function PosPage() {
                   ))}
                 </div>
 
-                <section className="payment-panel">
-                  <h3>Cobro</h3>
-                  {paymentRows.map((payment, index) => (
-                    <div key={index} className="payment-row">
-                      <select aria-label="Método de pago" value={payment.method} onChange={(event) => updatePayment(index, { method: event.target.value as SalePaymentMethod })}>
-                        {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                      </select>
-                      <input aria-label="Monto recibido" type="number" min="0" step="0.01" value={payment.amount} onChange={(event) => updatePayment(index, { amount: event.target.value })} />
-                      {payment.method !== 'cash' ? (
-                        <select aria-label="Cuenta destino del pago" value={payment.cash_account_id} onChange={(event) => updatePayment(index, { cash_account_id: event.target.value })}>
-                          <option value="">Sin cuenta interna</option>
-                          {accounts.filter((account) => account.status === 'active').map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                {!checkoutOpen ? (
+                  <>
+                    <dl className="ticket-totals">
+                      <div><dt>Total</dt><dd>{formatMoney(total)}</dd></div>
+                    </dl>
+                    <Button disabled={cart.length === 0 || !activeSession} onClick={openCheckout}>Cobrar {formatMoney(total)}</Button>
+                  </>
+                ) : (
+                  <>
+                    <section className="payment-panel">
+                      <div className="pos-section-heading">
+                        <h3>Cobro</h3>
+                        <Button variant="ghost" onClick={() => setCheckoutOpen(false)}>Volver a productos</Button>
+                      </div>
+                      <p className="muted">Ajusta el monto recibido para cobro parcial o fiado.</p>
+                      {paymentRows.map((payment, index) => (
+                        <div key={index} className="payment-row">
+                          <select aria-label="Método de pago" value={payment.method} onChange={(event) => updatePayment(index, { method: event.target.value as SalePaymentMethod })}>
+                            {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                          </select>
+                          <input aria-label="Monto recibido" type="number" min="0" step="0.01" value={payment.amount} onChange={(event) => updatePayment(index, { amount: event.target.value })} />
+                          {payment.method !== 'cash' ? (
+                            <select aria-label="Cuenta destino del pago" value={payment.cash_account_id} onChange={(event) => updatePayment(index, { cash_account_id: event.target.value })}>
+                              <option value="">Sin cuenta interna</option>
+                              {accounts.filter((account) => account.status === 'active').map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                            </select>
+                          ) : null}
+                          <Button variant="ghost" disabled={paymentRows.length === 1} onClick={() => setPaymentRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}>Quitar</Button>
+                        </div>
+                      ))}
+                      <Button variant="secondary" onClick={() => setPaymentRows((current) => [...current, { method: 'cash', amount: '', cash_account_id: '' }])}>Agregar método</Button>
+
+                      <Field label="Cliente para saldo pendiente" htmlFor="sale-customer">
+                        <select id="sale-customer" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+                          <option value="">Sin cliente / venta pagada</option>
+                          {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
                         </select>
-                      ) : null}
-                      <Button variant="ghost" disabled={paymentRows.length === 1} onClick={() => setPaymentRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}>Quitar</Button>
+                      </Field>
+                      <Field label="Observaciones" htmlFor="sale-notes">
+                        <textarea id="sale-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+                      </Field>
+                    </section>
+
+                    <dl className="ticket-totals">
+                      <div><dt>Total</dt><dd>{formatMoney(total)}</dd></div>
+                      <div><dt>Recibido</dt><dd>{formatMoney(summary.received)}</dd></div>
+                      <div><dt>Cambio</dt><dd>{formatMoney(summary.change)}</dd></div>
+                      <div><dt>Pendiente</dt><dd>{formatMoney(summary.balance)}</dd></div>
+                    </dl>
+
+                    <div className="button-row">
+                      <Button loading={submitting} disabled={cart.length === 0 || !activeSession} onClick={() => void submitSale(false)}>Confirmar venta</Button>
+                      {pendingSale ? <Button variant="secondary" disabled={submitting} onClick={() => void submitSale(true)}>Comprobar venta</Button> : null}
                     </div>
-                  ))}
-                  <Button variant="secondary" onClick={() => setPaymentRows((current) => [...current, { method: 'cash', amount: '', cash_account_id: '' }])}>Agregar método</Button>
-
-                  <Field label="Cliente para saldo pendiente" htmlFor="sale-customer">
-                    <select id="sale-customer" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-                      <option value="">Sin cliente / venta pagada</option>
-                      {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Observaciones" htmlFor="sale-notes">
-                    <textarea id="sale-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
-                  </Field>
-                </section>
-
-                <dl className="ticket-totals">
-                  <div><dt>Total</dt><dd>{formatMoney(total)}</dd></div>
-                  <div><dt>Recibido</dt><dd>{formatMoney(summary.received)}</dd></div>
-                  <div><dt>Cambio</dt><dd>{formatMoney(summary.change)}</dd></div>
-                  <div><dt>Pendiente</dt><dd>{formatMoney(summary.balance)}</dd></div>
-                </dl>
-
-                <div className="button-row">
-                  <Button loading={submitting} disabled={cart.length === 0 || !activeSession} onClick={() => void submitSale(false)}>Confirmar venta</Button>
-                  {pendingSale ? <Button variant="secondary" disabled={submitting} onClick={() => void submitSale(true)}>Comprobar venta</Button> : null}
-                </div>
+                  </>
+                )}
               </Card>
 
               {lastSale ? (

@@ -9,7 +9,7 @@ export const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
   initial_inventory: 'Inventario inicial',
   stock_in: 'Entrada de existencias',
   adjustment_increase: 'Ajuste positivo',
-  adjustment_decrease: 'Ajuste negativo',
+  adjustment_decrease: 'Salida de mercancía',
   family_consumption: 'Consumo familiar',
   personal_consumption: 'Consumo personal',
   internal_consumption: 'Consumo interno',
@@ -20,8 +20,8 @@ export const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
 };
 
 export const ITEM_TYPE_LABELS = {
-  physical_discrete: 'Producto indivisible',
-  physical_divisible: 'Producto divisible',
+  physical_discrete: 'Producto normal',
+  physical_divisible: 'Producto a granel',
   digital_service: 'Servicio digital',
 } as const;
 
@@ -70,7 +70,7 @@ export function getStockStateLabel(state: StockState): string {
   switch (state) {
     case 'archived': return 'Archivado';
     case 'out': return 'Agotado';
-    case 'low': return 'Stock bajo';
+    case 'low': return 'Existencias bajas';
     case 'service': return 'Servicio';
     default: return 'Disponible';
   }

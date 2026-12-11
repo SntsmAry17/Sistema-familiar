@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Field, Loading } from '../../components/ui';
-import {
-  canManageInventory,
-  newIdempotencyKey,
-  presentationCost,
-} from '../../lib/inventory';
+import { canManageInventory, formatMoney, newIdempotencyKey, presentationCost } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { fetchAllPosTiles, savePosTile, updateProductVisual } from '../../services/commercialService';
 import {
@@ -16,50 +12,32 @@ import {
   saveProduct,
   type ProductDetail,
 } from '../../services/inventoryService';
-import type {
-  EntityStatus,
-  InventoryItemType,
-  InventoryUnit,
-  PosTileShape,
-  PresentationInput,
-  ProductCategory,
-} from '../../types';
+import type { EntityStatus, InventoryItemType, InventoryUnit, PosTileShape, PresentationInput, ProductCategory, ProductPosTile } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { PosProductIcon } from './PosProductIcon';
 import { StoreShell } from './StoreShell';
 
+type ProductKind = 'normal' | 'grain' | 'service';
+
 interface PresentationForm {
   id?: string;
   name: string;
-  conversion_factor: string;
-  sale_price: string;
-  is_for_sale: boolean;
-  is_for_purchase: boolean;
-  is_primary: boolean;
-  status: EntityStatus;
-  barcodes: string;
+  contains: string;
+  price: string;
+  barcode: string;
+  enabled: boolean;
+  primary: boolean;
 }
-
-const emptyPresentation: PresentationForm = {
-  name: '',
-  conversion_factor: '1',
-  sale_price: '',
-  is_for_sale: true,
-  is_for_purchase: true,
-  is_primary: true,
-  status: 'active',
-  barcodes: '',
-};
 
 interface TileForm {
   id?: string;
   enabled: boolean;
-  presentation_id: string;
-  short_name: string;
-  page_number: string;
-  sort_order: string;
-  icon_key: string;
-  color_key: string;
+  presentationId: string | null;
+  shortName: string;
+  group: string;
+  order: string;
+  icon: string;
+  color: string;
   shape: PosTileShape;
 }
 
@@ -67,22 +45,64 @@ const ICONS = ['box', 'bottle', 'food', 'service', 'tag', 'scale'];
 const COLORS = ['teal', 'blue', 'green', 'orange', 'purple', 'red', 'gray'];
 const SHAPES: PosTileShape[] = ['rounded', 'square', 'circle', 'pill'];
 
-const newTile = (): TileForm => ({
-  enabled: true,
-  presentation_id: '',
-  short_name: '',
-  page_number: '1',
-  sort_order: '0',
-  icon_key: 'box',
-  color_key: 'teal',
+const emptyTile = (): TileForm => ({
+  enabled: false,
+  presentationId: null,
+  shortName: '',
+  group: '1',
+  order: '0',
+  icon: 'box',
+  color: 'teal',
   shape: 'rounded',
 });
+
+const grainPresentations = (sackWeight = '100'): PresentationForm[] => [
+  { name: 'Media libra', contains: '0.5', price: '', barcode: '', enabled: true, primary: false },
+  { name: 'Libra', contains: '1', price: '', barcode: '', enabled: true, primary: true },
+  { name: 'Media arroba', contains: '12.5', price: '', barcode: '', enabled: true, primary: false },
+  { name: 'Arroba', contains: '25', price: '', barcode: '', enabled: true, primary: false },
+  { name: 'Medio quintal', contains: '50', price: '', barcode: '', enabled: true, primary: false },
+  { name: 'Quintal', contains: '100', price: '', barcode: '', enabled: true, primary: false },
+  { name: 'Saco completo', contains: sackWeight, price: '', barcode: '', enabled: true, primary: false },
+];
+
+const extraPresentation = (contains = ''): PresentationForm => ({
+  name: '',
+  contains,
+  price: '',
+  barcode: '',
+  enabled: true,
+  primary: false,
+});
+
+function tileFromRow(tile: ProductPosTile | undefined): TileForm {
+  return tile ? {
+    id: tile.id,
+    enabled: tile.status === 'active',
+    presentationId: tile.presentation_id,
+    shortName: tile.display_name ?? '',
+    group: String(tile.page_number),
+    order: String(tile.sort_order),
+    icon: tile.icon_key ?? tile.product?.pos_icon_key ?? 'box',
+    color: tile.color_key ?? tile.product?.pos_color_key ?? 'teal',
+    shape: tile.shape ?? tile.product?.pos_shape ?? 'rounded',
+  } : emptyTile();
+}
+
+function preferredUnit(units: InventoryUnit[], code: string, fractional: boolean) {
+  return units.find((unit) => unit.code === code)
+    ?? units.find((unit) => unit.allows_fractional === fractional)
+    ?? units[0];
+}
 
 export function ProductFormPage() {
   const { workspace, role } = useWorkspaceOutletContext();
   const { id } = useParams();
   const navigate = useNavigate();
   const editing = Boolean(id);
+  const canManage = canManageInventory(role);
+
+  const [kind, setKind] = useState<ProductKind>('normal');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,20 +112,25 @@ export function ProductFormPage() {
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [itemType, setItemType] = useState<InventoryItemType>('physical_discrete');
-  const [baseUnitId, setBaseUnitId] = useState('');
-  const [minStock, setMinStock] = useState('0');
-  const [status, setStatus] = useState<EntityStatus>('active');
   const [brand, setBrand] = useState('');
   const [description, setDescription] = useState('');
   const [aliases, setAliases] = useState('');
-  const [initialStock, setInitialStock] = useState('');
-  const [initialCost, setInitialCost] = useState('');
+  const [status, setStatus] = useState<EntityStatus>('active');
+  const [unitId, setUnitId] = useState('');
+  const [unitPresentationName, setUnitPresentationName] = useState('Unidad');
+  const [unitPresentationId, setUnitPresentationId] = useState<string | undefined>();
+  const [purchasePrice, setPurchasePrice] = useState('');
+  const [salePrice, setSalePrice] = useState('');
+  const [stock, setStock] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [presentations, setPresentations] = useState<PresentationForm[]>([]);
+  const [sackWeight, setSackWeight] = useState('100');
+  const [sackCost, setSackCost] = useState('');
+  const [sackCount, setSackCount] = useState('');
+  const [loosePounds, setLoosePounds] = useState('');
+  const [minStock, setMinStock] = useState('0');
   const [costJustification, setCostJustification] = useState('');
-  const [presentations, setPresentations] = useState<PresentationForm[]>([{ ...emptyPresentation }]);
-  const [tiles, setTiles] = useState<TileForm[]>([]);
-  const canManage = canManageInventory(role);
-  const isDigital = itemType === 'digital_service';
+  const [tile, setTile] = useState<TileForm>(emptyTile);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -122,44 +147,73 @@ export function ProductFormPage() {
       if (!active) return;
       setCategories(categoryRows);
       setUnits(unitRows);
-      if (id) {
-        setTiles(tileRows.filter((tile) => tile.product_id === id).map((tile) => ({
-          id: tile.id,
-          enabled: tile.status === 'active',
-          presentation_id: tile.presentation_id ?? '',
-          short_name: tile.display_name ?? '',
-          page_number: String(tile.page_number),
-          sort_order: String(tile.sort_order),
-          icon_key: tile.icon_key ?? detail?.pos_icon_key ?? 'box',
-          color_key: tile.color_key ?? detail?.pos_color_key ?? 'teal',
-          shape: tile.shape ?? detail?.pos_shape ?? 'rounded',
-        })));
-      }
-      if (!categoryId && categoryRows[0]) setCategoryId(categoryRows[0].id);
-      if (!baseUnitId && unitRows[0]) setBaseUnitId(unitRows[0].id);
+      setCategoryId((current) => current || categoryRows[0]?.id || '');
+      const normalUnit = preferredUnit(unitRows, 'unidad', false);
+      const grainUnit = preferredUnit(unitRows, 'lb', true);
+      setUnitId(normalUnit?.id ?? unitRows[0]?.id ?? '');
+
       if (detail) {
+        const nextKind: ProductKind = detail.item_type === 'digital_service'
+          ? 'service'
+          : detail.item_type === 'physical_divisible' ? 'grain' : 'normal';
+        const primary = detail.presentations.find((item) => item.is_primary) ?? detail.presentations[0];
+        const productTile = tileRows.find((item) => item.product_id === detail.id);
         setProduct(detail);
+        setKind(nextKind);
         setName(detail.name);
         setSku(detail.sku);
         setCategoryId(detail.category_id);
-        setItemType(detail.item_type);
-        setBaseUnitId(detail.base_unit_id ?? '');
-        setMinStock(String(detail.min_stock));
-        setStatus(detail.status);
         setBrand(detail.brand ?? '');
         setDescription(detail.description ?? '');
         setAliases(detail.aliases.join(', '));
-        setPresentations(detail.presentations.map((presentation) => ({
-          id: presentation.id,
-          name: presentation.name,
-          conversion_factor: String(presentation.conversion_factor),
-          sale_price: presentation.sale_price === null ? '' : String(presentation.sale_price),
-          is_for_sale: presentation.is_for_sale,
-          is_for_purchase: presentation.is_for_purchase,
-          is_primary: presentation.is_primary,
-          status: presentation.status,
-          barcodes: detail.barcodes.filter((barcode) => barcode.presentation_id === presentation.id).map((barcode) => barcode.code).join(', '),
-        })));
+        setStatus(detail.status);
+        setMinStock(String(detail.min_stock));
+        setTile(tileFromRow(productTile));
+
+        if (nextKind === 'service') {
+          setUnitPresentationId(primary?.id);
+          setUnitPresentationName(primary?.name ?? 'Servicio');
+          setSalePrice(primary?.sale_price == null ? '' : String(primary.sale_price));
+          setBarcode(detail.barcodes.filter((item) => item.presentation_id === primary?.id).map((item) => item.code).join(', '));
+        } else if (nextKind === 'grain') {
+          setUnitId(detail.base_unit_id ?? grainUnit?.id ?? '');
+          const sack = detail.presentations.find((item) => item.name.toLowerCase().includes('saco'))
+            ?? [...detail.presentations].sort((a, b) => b.conversion_factor - a.conversion_factor)[0];
+          setSackWeight(String(sack?.conversion_factor ?? 100));
+          const grainCost = detail.valuation?.reference_cost ?? detail.valuation?.last_purchase_cost ?? detail.valuation?.average_cost;
+          setSackCost(grainCost != null && sack ? String(grainCost * sack.conversion_factor) : '');
+          setPresentations(detail.presentations.map((presentation) => ({
+            id: presentation.id,
+            name: presentation.name,
+            contains: String(presentation.conversion_factor),
+            price: presentation.sale_price == null ? '' : String(presentation.sale_price),
+            barcode: detail.barcodes.filter((item) => item.presentation_id === presentation.id).map((item) => item.code).join(', '),
+            enabled: presentation.status === 'active' && presentation.is_for_sale,
+            primary: presentation.is_primary,
+          })));
+        } else {
+          setUnitId(detail.base_unit_id ?? normalUnit?.id ?? '');
+          const unitPresentation = detail.presentations.find((item) => item.conversion_factor === 1 && item.is_primary)
+            ?? detail.presentations.find((item) => item.conversion_factor === 1)
+            ?? primary;
+          setUnitPresentationId(unitPresentation?.id);
+          setUnitPresentationName(unitPresentation?.name ?? 'Unidad');
+          const productCost = detail.valuation?.reference_cost ?? detail.valuation?.last_purchase_cost ?? detail.valuation?.average_cost;
+          setPurchasePrice(productCost == null ? '' : String(productCost));
+          setSalePrice(unitPresentation?.sale_price == null ? '' : String(unitPresentation.sale_price));
+          setBarcode(detail.barcodes.filter((item) => item.presentation_id === unitPresentation?.id).map((item) => item.code).join(', '));
+          setPresentations(detail.presentations.filter((item) => item.id !== unitPresentation?.id).map((presentation) => ({
+            id: presentation.id,
+            name: presentation.name,
+            contains: String(presentation.conversion_factor),
+            price: presentation.sale_price == null ? '' : String(presentation.sale_price),
+            barcode: detail.barcodes.filter((item) => item.presentation_id === presentation.id).map((item) => item.code).join(', '),
+            enabled: presentation.status === 'active' && presentation.is_for_sale,
+            primary: presentation.is_primary,
+          })));
+        }
+      } else {
+        setPresentations([]);
       }
     }).catch((err: unknown) => {
       if (active) setError(readableError(err));
@@ -170,74 +224,174 @@ export function ProductFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace.id, id, canManage]);
 
-  const hasInventoryHistory = Boolean(product && (product.movements?.length || product.stock > 0));
-  const averageCost = product?.valuation?.average_cost ?? (initialCost ? Number(initialCost) : null);
-  const previewTile = tiles.find((tile) => tile.enabled);
-  const invalidPrices = useMemo(() => presentations.filter((presentation) =>
-    presentation.is_for_sale
-    && presentation.sale_price !== ''
-    && averageCost !== null
-    && Number(presentation.sale_price) < (presentationCost({
-      id: presentation.id ?? '',
-      workspace_id: workspace.id,
-      product_id: product?.id ?? '',
-      name: presentation.name,
-      conversion_factor: Number(presentation.conversion_factor || 1),
-      sale_price: Number(presentation.sale_price),
-      is_for_sale: true,
-      is_for_purchase: presentation.is_for_purchase,
-      is_primary: presentation.is_primary,
-      status: presentation.status,
-      created_at: '',
-      updated_at: '',
-    }, averageCost) ?? 0)
-  ), [averageCost, presentations, product?.id, workspace.id]);
+  const hasHistory = Boolean(product && (product.movements.length > 0 || product.stock > 0));
+  const grainTotal = Number(sackCount || 0) * Number(sackWeight || 0) + Number(loosePounds || 0);
+  const grainUnitCost = Number(sackWeight || 0) > 0 && sackCost.trim() !== '' ? Number(sackCost) / Number(sackWeight) : null;
+  const itemType: InventoryItemType = kind === 'service' ? 'digital_service' : kind === 'grain' ? 'physical_divisible' : 'physical_discrete';
+  const firstEnabledPresentation = presentations.find((presentation) => presentation.enabled);
+
+  const priceWarnings = useMemo(() => {
+    const cost = kind === 'grain' ? grainUnitCost : purchasePrice.trim() === '' ? Number(purchasePrice) : null;
+    if (cost === null) return [];
+    return presentations.filter((presentation) => presentation.enabled && presentation.price.trim() !== '')
+      .map((presentation) => {
+        const salePriceNumber = Number(presentation.price);
+        const equivalent = presentationCost({
+          id: presentation.id ?? '',
+          workspace_id: workspace.id,
+          product_id: product?.id ?? '',
+          name: presentation.name,
+          conversion_factor: Number(presentation.contains || 1),
+          sale_price: salePriceNumber,
+          is_for_sale: true,
+          is_for_purchase: true,
+          is_primary: presentation.primary,
+          status: 'active',
+          created_at: '',
+          updated_at: '',
+        }, cost);
+        return equivalent !== null && salePriceNumber < equivalent ? presentation.name : null;
+      }).filter(Boolean) as string[];
+  }, [grainUnitCost, kind, presentations, product?.id, purchasePrice, workspace.id]);
 
   if (!canManage) {
-    return (
-      <StoreShell>
-        <Alert tone="error">Tu rol permite consultar el catálogo, pero no crear ni modificar productos.</Alert>
-      </StoreShell>
-    );
+    return <StoreShell><Alert tone="error">Tu rol permite consultar el catálogo, pero no crear ni modificar productos.</Alert></StoreShell>;
   }
+
+  const chooseKind = (nextKind: ProductKind) => {
+    if (hasHistory && nextKind !== kind) return;
+    setKind(nextKind);
+    if (nextKind === 'normal') {
+      setUnitId(preferredUnit(units, 'unidad', false)?.id ?? unitId);
+      setUnitPresentationName('Unidad');
+      setPresentations([]);
+    } else if (nextKind === 'grain') {
+      setUnitId(preferredUnit(units, 'lb', true)?.id ?? unitId);
+      setPresentations(grainPresentations(sackWeight));
+    } else {
+      setUnitPresentationName('Servicio');
+    }
+  };
 
   const updatePresentation = (index: number, patch: Partial<PresentationForm>) => {
     setPresentations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
   };
 
-  const updateTile = (index: number, patch: Partial<TileForm>) => {
-    setTiles((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  const updateSackWeight = (value: string) => {
+    setSackWeight(value);
+    setPresentations((current) => current.map((item) => item.name === 'Saco completo' ? { ...item, contains: value } : item));
+  };
+
+  const buildPresentations = (): PresentationInput[] => {
+    if (kind === 'service') {
+      return [{
+        id: unitPresentationId,
+        name: unitPresentationName || 'Servicio',
+        conversion_factor: 1,
+        sale_price: Number(salePrice),
+        is_for_sale: true,
+        is_for_purchase: false,
+        is_primary: true,
+        status: 'active',
+        barcodes: barcode.split(',').map((code) => code.trim()).filter(Boolean),
+      }];
+    }
+
+    if (kind === 'grain') {
+      const savedPresentations = presentations.filter((presentation) => presentation.enabled || presentation.id);
+      const fallbackPrimaryIndex = savedPresentations.findIndex((presentation) => presentation.enabled);
+      const hasPrimary = savedPresentations.some((presentation) => presentation.primary && presentation.enabled);
+      return savedPresentations.map((presentation, index) => ({
+        id: presentation.id,
+        name: presentation.name.trim(),
+        conversion_factor: Number(presentation.contains),
+        sale_price: presentation.price.trim() === '' ? null : Number(presentation.price),
+        is_for_sale: presentation.enabled,
+        is_for_purchase: presentation.enabled,
+        is_primary: hasPrimary ? presentation.primary && presentation.enabled : index === fallbackPrimaryIndex,
+        status: (presentation.enabled ? 'active' : 'inactive') as EntityStatus,
+        barcodes: presentation.barcode.split(',').map((code) => code.trim()).filter(Boolean),
+      }));
+    }
+
+    const base: PresentationInput = {
+      id: unitPresentationId,
+      name: unitPresentationName.trim() || 'Unidad',
+      conversion_factor: 1,
+      sale_price: Number(salePrice),
+      is_for_sale: true,
+      is_for_purchase: true,
+      is_primary: true,
+      status: 'active',
+      barcodes: barcode.split(',').map((code) => code.trim()).filter(Boolean),
+    };
+    return [base, ...presentations.filter((presentation) => presentation.enabled || presentation.id).map((presentation) => ({
+      id: presentation.id,
+      name: presentation.name.trim(),
+      conversion_factor: Number(presentation.contains),
+      sale_price: presentation.price.trim() === '' ? null : Number(presentation.price),
+      is_for_sale: presentation.enabled,
+      is_for_purchase: presentation.enabled,
+      is_primary: false,
+      status: (presentation.enabled ? 'active' : 'inactive') as EntityStatus,
+      barcodes: presentation.barcode.split(',').map((code) => code.trim()).filter(Boolean),
+    }))];
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    const cleanPresentations: PresentationInput[] = presentations.map((presentation) => ({
-      id: presentation.id,
-      name: presentation.name.trim(),
-      conversion_factor: Number(presentation.conversion_factor),
-      sale_price: presentation.sale_price.trim() === '' ? null : Number(presentation.sale_price),
-      is_for_sale: presentation.is_for_sale,
-      is_for_purchase: presentation.is_for_purchase,
-      is_primary: presentation.is_primary,
-      status: presentation.status,
-      barcodes: presentation.barcodes.split(',').map((code) => code.trim()).filter(Boolean),
-    }));
-
-    if (cleanPresentations.some((presentation) => !presentation.name || presentation.conversion_factor <= 0 || (presentation.is_for_sale && presentation.sale_price === null))) {
-      setError('Revisa nombres, factores y precios de las presentaciones.');
-      return;
-    }
     if (!categoryId) {
-      setError('Crea y selecciona una categoría antes de registrar el producto.');
+      setError('Selecciona una categoría.');
       return;
     }
-    if (!isDigital && !baseUnitId) {
-      setError('Selecciona una unidad base.');
+    if (kind !== 'service' && !unitId) {
+      setError('No se encontró una unidad de inventario. Revisa Categorías y unidades.');
       return;
     }
-    if (!editing && !isDigital && Number(initialStock || 0) > 0 && initialCost.trim() === '') {
-      setError('Las existencias iniciales requieren un coste.');
+    if (kind === 'normal' && salePrice.trim() === '') {
+      setError('Introduce el precio de venta por unidad.');
+      return;
+    }
+    if (kind === 'service' && salePrice.trim() === '') {
+      setError('Introduce el precio del servicio.');
+      return;
+    }
+    if (kind === 'grain') {
+      if (Number(sackWeight || 0) <= 0) {
+        setError('Introduce el peso del saco en libras.');
+        return;
+      }
+      if (!firstEnabledPresentation) {
+        setError('Activa al menos una presentación para vender el grano.');
+        return;
+      }
+      if (presentations.some((presentation) => presentation.enabled && (!presentation.name.trim() || Number(presentation.contains) <= 0 || presentation.price.trim() === ''))) {
+        setError('Completa nombre, cantidad y precio en las presentaciones activas. Puedes desactivar las que no uses.');
+        return;
+      }
+    }
+    if (kind === 'normal' && presentations.some((presentation) => presentation.enabled && (!presentation.name.trim() || Number(presentation.contains) <= 0 || presentation.price.trim() === ''))) {
+      setError('Completa las presentaciones adicionales o desactívalas.');
+      return;
+    }
+
+    const initialStock = kind === 'grain' ? grainTotal : kind === 'normal' ? Number(stock || 0) : 0;
+    const initialCost = kind === 'grain'
+      ? grainUnitCost
+      : kind === 'normal' && purchasePrice.trim() !== '' ? Number(purchasePrice) : null;
+    if (!editing && initialStock > 0 && initialCost === null) {
+      setError('Para registrar existencias iniciales necesitas el precio de compra.');
+      return;
+    }
+    if (initialCost === 0 && !costJustification.trim()) {
+      setError('Si el precio de compra fue cero, escribe una justificación.');
+      return;
+    }
+
+    const cleanPresentations = buildPresentations();
+    if (cleanPresentations.some((presentation) => presentation.is_for_sale && presentation.sale_price === null)) {
+      setError('Las presentaciones activas necesitan un precio de venta.');
       return;
     }
 
@@ -253,50 +407,39 @@ export function ProductFormPage() {
         brand: brand.trim() || undefined,
         aliases: aliases.split(',').map((alias) => alias.trim()).filter(Boolean),
         item_type: itemType,
-        base_unit_id: isDigital ? null : baseUnitId,
-        allows_fractional: itemType === 'physical_divisible',
-        min_stock: Number(minStock || 0),
+        base_unit_id: kind === 'service' ? null : unitId,
+        allows_fractional: kind === 'grain',
+        min_stock: kind === 'service' ? 0 : Number(minStock || 0),
         status,
         presentations: cleanPresentations,
-        initial_stock: editing || isDigital ? 0 : Number(initialStock || 0),
-        initial_cost: editing || initialCost.trim() === '' ? null : Number(initialCost),
+        initial_stock: editing ? 0 : initialStock,
+        initial_cost: editing ? null : initialCost,
         cost_justification: costJustification.trim() || undefined,
+        initial_reason: 'Registro inicial',
         change_reason: editing ? 'Actualización de catálogo' : 'Registro inicial',
         idempotency_key: newIdempotencyKey(),
       });
 
-      const savedProduct = tiles.length ? await fetchProductDetail(workspace.id, productId, canManage) : null;
-      const defaultPresentation = savedProduct?.presentations.find((presentation) => presentation.is_primary) ?? savedProduct?.presentations[0];
-      const resolvePresentationId = (value: string) => {
-        if (value.startsWith('new:')) {
-          return savedProduct?.presentations[Number(value.slice(4))]?.id ?? defaultPresentation?.id ?? null;
-        }
-        return value || defaultPresentation?.id || null;
-      };
-      for (const tile of tiles) {
-        if (!tile.id && !tile.enabled) continue;
+      if (tile.enabled || tile.id) {
         await savePosTile({
           id: tile.id,
           workspace_id: workspace.id,
           product_id: productId,
-          presentation_id: resolvePresentationId(tile.presentation_id),
-          display_name: tile.short_name.trim() ? tile.short_name.trim() : undefined,
-          icon_key: tile.icon_key,
-          color_key: tile.color_key,
+          presentation_id: tile.presentationId,
+          display_name: tile.shortName.trim() ? tile.shortName.trim() : undefined,
+          icon_key: tile.icon,
+          color_key: tile.color,
           shape: tile.shape,
-          page_number: Math.max(1, Number(tile.page_number || 1)),
-          sort_order: Number(tile.sort_order || 0),
+          page_number: Math.max(1, Number(tile.group || 1)),
+          sort_order: Number(tile.order || 0),
           status: tile.enabled ? 'active' : 'inactive',
         });
-      }
-      const primaryTile = tiles.find((tile) => tile.enabled);
-      if (primaryTile) {
         await updateProductVisual({
           workspace_id: workspace.id,
           product_id: productId,
-          pos_icon_key: primaryTile.icon_key,
-          pos_color_key: primaryTile.color_key,
-          pos_shape: primaryTile.shape,
+          pos_icon_key: tile.icon,
+          pos_color_key: tile.color,
+          pos_shape: tile.shape,
         });
       }
       navigate(`/app/tienda/catalogo/${productId}`);
@@ -309,138 +452,154 @@ export function ProductFormPage() {
   return (
     <StoreShell>
       <div className="store-page" data-scanner-dirty="true">
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">Catálogo</p>
-          <h2>{editing ? 'Editar producto' : 'Nuevo producto'}</h2>
-          <p className="muted">Las existencias solo se modifican mediante movimientos auditables.</p>
-        </div>
-      </header>
-      {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para guardar productos.</Alert> : null}
-      {error ? <Alert tone="error">{error}</Alert> : null}
-      {loading ? <Loading label="Cargando producto…" /> : null}
-      {invalidPrices.length ? <Alert tone="info">Hay presentaciones con precio inferior al coste equivalente. Puedes confirmarlas si la decisión comercial está autorizada.</Alert> : null}
-
-      {!loading ? (
-        <form className="product-form" onSubmit={submit}>
-          <details className="card form-section" open>
-            <summary>Información general</summary>
-            <div className="form-grid">
-              <Field label="Nombre" htmlFor="product-name"><input id="product-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
-              <Field label="Código interno" htmlFor="product-sku"><input id="product-sku" value={sku} onChange={(event) => setSku(event.target.value)} placeholder="Se genera automáticamente" /></Field>
-              <Field label="Categoría" htmlFor="product-category">
-                <select id="product-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>
-                  {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select>
-              </Field>
-              <Field label="Tipo de elemento" htmlFor="product-type">
-                <select id="product-type" value={itemType} onChange={(event) => setItemType(event.target.value as InventoryItemType)} disabled={hasInventoryHistory}>
-                  <option value="physical_discrete">Producto indivisible</option>
-                  <option value="physical_divisible">Producto divisible</option>
-                  <option value="digital_service">Servicio digital</option>
-                </select>
-              </Field>
-              {!isDigital ? (
-                <Field label="Unidad base" htmlFor="product-unit">
-                  <select id="product-unit" value={baseUnitId} onChange={(event) => setBaseUnitId(event.target.value)} disabled={hasInventoryHistory} required>
-                    {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.code})</option>)}
-                  </select>
-                </Field>
-              ) : null}
-              <Field label="Stock mínimo" htmlFor="product-min"><input id="product-min" type="number" min="0" step="0.001" value={minStock} onChange={(event) => setMinStock(event.target.value)} disabled={isDigital} /></Field>
-              <Field label="Estado" htmlFor="product-status">
-                <select id="product-status" value={status} onChange={(event) => setStatus(event.target.value as EntityStatus)}>
-                  <option value="active">Activo</option>
-                  <option value="inactive">Archivado</option>
-                </select>
-              </Field>
-              <Field label="Marca" htmlFor="product-brand"><input id="product-brand" value={brand} onChange={(event) => setBrand(event.target.value)} /></Field>
-            </div>
-            <Field label="Alias" htmlFor="product-aliases"><input id="product-aliases" value={aliases} onChange={(event) => setAliases(event.target.value)} placeholder="Separados por comas" /></Field>
-            <Field label="Descripción" htmlFor="product-description"><textarea id="product-description" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
-          </details>
-
-          <details className="card form-section" open>
-            <summary>Presentaciones y precios</summary>
-            {presentations.map((presentation, index) => (
-              <div className="presentation-editor" key={presentation.id ?? index}>
-                <div className="form-grid">
-                  <Field label="Nombre" htmlFor={`presentation-${index}`}><input id={`presentation-${index}`} value={presentation.name} onChange={(event) => updatePresentation(index, { name: event.target.value })} required /></Field>
-                  <Field label="Factor a unidad base" htmlFor={`factor-${index}`}><input id={`factor-${index}`} type="number" min="0.000001" step="0.000001" value={presentation.conversion_factor} onChange={(event) => updatePresentation(index, { conversion_factor: event.target.value })} disabled={hasInventoryHistory} required /></Field>
-                  <Field label="Precio de venta" htmlFor={`price-${index}`}><input id={`price-${index}`} type="number" min="0" step="0.01" value={presentation.sale_price} onChange={(event) => updatePresentation(index, { sale_price: event.target.value })} /></Field>
-                  <Field label="Códigos de barras" htmlFor={`barcode-${index}`}><input id={`barcode-${index}`} value={presentation.barcodes} onChange={(event) => updatePresentation(index, { barcodes: event.target.value })} placeholder="Separados por comas" /></Field>
-                </div>
-                <div className="presentation-options">
-                  <label><input type="checkbox" checked={presentation.is_for_sale} onChange={(event) => updatePresentation(index, { is_for_sale: event.target.checked })} /> Venta</label>
-                  <label><input type="checkbox" checked={presentation.is_for_purchase} onChange={(event) => updatePresentation(index, { is_for_purchase: event.target.checked })} /> Compra/entrada</label>
-                  <label><input type="checkbox" checked={presentation.is_primary} onChange={(event) => setPresentations((current) => current.map((item, itemIndex) => ({ ...item, is_primary: itemIndex === index ? event.target.checked : false })))} /> Principal</label>
-                  <label><input type="checkbox" checked={presentation.status === 'inactive'} onChange={(event) => updatePresentation(index, { status: event.target.checked ? 'inactive' : 'active' })} /> Desactivada</label>
-                  {presentations.length > 1 ? <button type="button" className="button button-ghost" onClick={() => setPresentations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button> : null}
-                </div>
-              </div>
-            ))}
-            <Button type="button" variant="secondary" onClick={() => setPresentations((current) => [...current, { ...emptyPresentation, is_primary: false }])}>Añadir presentación</Button>
-          </details>
-
-          <details className="card form-section" open={tiles.length > 0}>
-            <summary>Personalización en el punto de venta</summary>
-            <p className="muted">Activa solo los productos frecuentes. Puedes crear tarjetas distintas para presentaciones existentes, por ejemplo libra y arroba.</p>
-            <div className="tile-config-grid">
-              <div className="tile-config-list">
-                {tiles.map((tile, index) => (
-                  <div key={tile.id ?? index} className="tile-config-item">
-                    <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => updateTile(index, { enabled: event.target.checked })} /> Mostrar como tarjeta rápida</label>
-                    <div className="form-grid">
-                      <Field label="Presentación" htmlFor={`tile-presentation-${index}`}>
-                        <select id={`tile-presentation-${index}`} value={tile.presentation_id} onChange={(event) => updateTile(index, { presentation_id: event.target.value })}>
-                          <option value="">Presentación principal</option>
-                          {presentations.map((presentation, presentationIndex) => <option key={presentation.id ?? `new-${presentationIndex}`} value={presentation.id ?? `new:${presentationIndex}`}>{presentation.name || `Presentación ${presentationIndex + 1}`}</option>)}
-                        </select>
-                      </Field>
-                      <Field label="Nombre corto" htmlFor={`tile-name-${index}`}><input id={`tile-name-${index}`} value={tile.short_name} onChange={(event) => updateTile(index, { short_name: event.target.value })} placeholder={name || 'Nombre del producto'} /></Field>
-                      <Field label="Icono" htmlFor={`tile-icon-${index}`}><select id={`tile-icon-${index}`} value={tile.icon_key} onChange={(event) => updateTile(index, { icon_key: event.target.value })}>{ICONS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
-                      <Field label="Color" htmlFor={`tile-color-${index}`}><select id={`tile-color-${index}`} value={tile.color_key} onChange={(event) => updateTile(index, { color_key: event.target.value })}>{COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
-                      <Field label="Forma" htmlFor={`tile-shape-${index}`}><select id={`tile-shape-${index}`} value={tile.shape} onChange={(event) => updateTile(index, { shape: event.target.value as PosTileShape })}>{SHAPES.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
-                      <Field label="Grupo o pestaña" htmlFor={`tile-page-${index}`}><input id={`tile-page-${index}`} type="number" min="1" value={tile.page_number} onChange={(event) => updateTile(index, { page_number: event.target.value })} /></Field>
-                      <Field label="Orden" htmlFor={`tile-order-${index}`}><input id={`tile-order-${index}`} type="number" value={tile.sort_order} onChange={(event) => updateTile(index, { sort_order: event.target.value })} /></Field>
-                    </div>
-                    {!tile.id ? <Button type="button" variant="ghost" onClick={() => setTiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar tarjeta</Button> : null}
-                  </div>
-                ))}
-                <Button type="button" variant="secondary" onClick={() => setTiles((current) => [...current, newTile()])}>Añadir tarjeta rápida</Button>
-              </div>
-              <div className="tile-preview" aria-label="Vista previa de la tarjeta">
-                <span className="muted">Vista previa</span>
-                {previewTile ? (
-                  <>
-                    <PosProductIcon icon={previewTile.icon_key} color={previewTile.color_key} shape={previewTile.shape} />
-                    <strong>{previewTile.short_name || name || 'Producto'}</strong>
-                    <small>Grupo {previewTile.page_number}</small>
-                  </>
-                ) : <span className="muted">Sin tarjeta activa</span>}
-              </div>
-            </div>
-          </details>
-
-          {!editing && !isDigital ? (
-            <details className="card form-section">
-              <summary>Inventario y costes iniciales</summary>
-              <div className="form-grid">
-                <Field label="Cantidad en unidad base" htmlFor="initial-stock"><input id="initial-stock" type="number" min="0" step={itemType === 'physical_divisible' ? '0.001' : '1'} value={initialStock} onChange={(event) => setInitialStock(event.target.value)} /></Field>
-                <Field label="Coste por unidad base" htmlFor="initial-cost"><input id="initial-cost" type="number" min="0" step="0.000001" value={initialCost} onChange={(event) => setInitialCost(event.target.value)} /></Field>
-                <Field label="Justificación si el coste es cero" htmlFor="cost-justification"><input id="cost-justification" value={costJustification} onChange={(event) => setCostJustification(event.target.value)} /></Field>
-              </div>
-              <p className="muted">Si aún no conoces el coste, deja las existencias en cero y completa el coste al registrar la primera entrada.</p>
-            </details>
-          ) : null}
-
-          <div className="button-row">
-            <Button type="submit" loading={saving}>{editing ? 'Guardar cambios' : 'Crear producto'}</Button>
-            <Link className="button button-secondary" to="/app/tienda/catalogo">Cancelar</Link>
+        <header className="page-heading">
+          <div>
+            <p className="eyebrow">Catálogo</p>
+            <h2>{editing ? 'Editar producto' : 'Registrar producto'}</h2>
+            <p className="muted">Completa una sola ficha. La configuración técnica se genera automáticamente.</p>
           </div>
-        </form>
-      ) : null}
+        </header>
+        {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para guardar productos.</Alert> : null}
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {loading ? <Loading label="Cargando producto…" /> : null}
+        {priceWarnings.length ? <Alert tone="info">Revisa los precios de {priceWarnings.join(', ')}: son menores que el precio de compra equivalente.</Alert> : null}
+
+        {!loading ? (
+          <form className="product-form" onSubmit={submit}>
+            <section className="card form-section-flat">
+              <h3>¿Qué vas a registrar?</h3>
+              <div className="product-kind-grid" role="radiogroup" aria-label="Tipo de registro">
+                {([
+                  ['normal', 'Producto normal', 'Se vende por unidad, paquete o caja.'],
+                  ['grain', 'Grano o producto a granel', 'Se controla en libras y se vende por cantidades.'],
+                  ['service', 'Servicio digital', 'No usa existencias físicas.'],
+                ] as Array<[ProductKind, string, string]>).map(([value, label, help]) => (
+                  <button key={value} type="button" className={`product-kind-card ${kind === value ? 'is-active' : ''}`} disabled={hasHistory && kind !== value} onClick={() => chooseKind(value)}>
+                    <strong>{label}</strong>
+                    <span>{help}</span>
+                  </button>
+                ))}
+              </div>
+              {hasHistory ? <p className="muted">El tipo no puede cambiarse porque el producto ya tiene existencias o historial.</p> : null}
+            </section>
+
+            <section className="card form-section-flat">
+              <h3>Datos principales</h3>
+              <div className="form-grid">
+                <Field label={kind === 'service' ? 'Nombre del servicio' : 'Nombre del producto'} htmlFor="product-name"><input id="product-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
+                <Field label="Categoría" htmlFor="product-category"><select id="product-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+                {kind === 'normal' ? (
+                  <>
+                    <Field label="Precio de compra por unidad" htmlFor="purchase-price"><input id="purchase-price" type="number" min="0" step="0.000001" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} /></Field>
+                    <Field label="Precio de venta por unidad" htmlFor="sale-price"><input id="sale-price" type="number" min="0" step="0.01" value={salePrice} onChange={(event) => setSalePrice(event.target.value)} required /></Field>
+                    {!editing ? <Field label="Existencias iniciales" htmlFor="initial-stock"><input id="initial-stock" type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} /></Field> : null}
+                    <Field label="Código de barras" htmlFor="product-barcode"><input id="product-barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} /></Field>
+                  </>
+                ) : null}
+                {kind === 'service' ? (
+                  <>
+                    <Field label="Precio del servicio" htmlFor="service-price"><input id="service-price" type="number" min="0" step="0.01" value={salePrice} onChange={(event) => setSalePrice(event.target.value)} required /></Field>
+                    <Field label="Código opcional" htmlFor="service-barcode"><input id="service-barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} /></Field>
+                  </>
+                ) : null}
+              </div>
+            </section>
+
+            {kind === 'normal' ? (
+              <section className="card form-section-flat">
+                <div className="pos-section-heading"><div><h3>Presentaciones adicionales</h3><p className="muted">Agrega paquetes o cajas solo si el producto se vende así.</p></div><Button type="button" variant="secondary" onClick={() => setPresentations((current) => [...current, extraPresentation()])}>Añadir presentación</Button></div>
+                {presentations.length ? (
+                  <div className="presentation-table"><table><thead><tr><th>Usar</th><th>Nombre</th><th>Cantidad que contiene</th><th>Precio</th><th>Código</th><th /></tr></thead><tbody>
+                    {presentations.map((presentation, index) => (
+                      <tr key={presentation.id ?? index}>
+                        <td><input aria-label={`Usar ${presentation.name || 'presentación'}`} type="checkbox" checked={presentation.enabled} onChange={(event) => updatePresentation(index, { enabled: event.target.checked })} /></td>
+                        <td><input value={presentation.name} onChange={(event) => updatePresentation(index, { name: event.target.value })} placeholder="Paquete" /></td>
+                        <td><input type="number" min="0.000001" step="0.000001" value={presentation.contains} onChange={(event) => updatePresentation(index, { contains: event.target.value })} /></td>
+                        <td><input type="number" min="0" step="0.01" value={presentation.price} onChange={(event) => updatePresentation(index, { price: event.target.value })} /></td>
+                        <td><input value={presentation.barcode} onChange={(event) => updatePresentation(index, { barcode: event.target.value })} /></td>
+                        <td>{!presentation.id ? <button type="button" className="button button-ghost button-small" onClick={() => setPresentations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button> : null}</td>
+                      </tr>
+                    ))}
+                  </tbody></table></div>
+                ) : <p className="muted">La unidad individual se crea automáticamente.</p>}
+              </section>
+            ) : null}
+
+            {kind === 'grain' ? (
+              <section className="card form-section-flat">
+                <h3>Grano y existencias</h3>
+                <div className="form-grid">
+                  <Field label="Peso del saco en libras" htmlFor="sack-weight"><input id="sack-weight" type="number" min="0.001" step="0.001" value={sackWeight} onChange={(event) => updateSackWeight(event.target.value)} required /></Field>
+                  <Field label="Precio de compra por saco" htmlFor="sack-cost"><input id="sack-cost" type="number" min="0" step="0.01" value={sackCost} onChange={(event) => setSackCost(event.target.value)} /></Field>
+                  {!editing ? <Field label="Sacos disponibles" htmlFor="sack-count"><input id="sack-count" type="number" min="0" step="0.001" value={sackCount} onChange={(event) => setSackCount(event.target.value)} /></Field> : null}
+                  {!editing ? <Field label="Grano suelto adicional (lb)" htmlFor="loose-pounds"><input id="loose-pounds" type="number" min="0" step="0.001" value={loosePounds} onChange={(event) => setLoosePounds(event.target.value)} /></Field> : null}
+                  <Field label="Existencias mínimas (lb)" htmlFor="grain-min"><input id="grain-min" type="number" min="0" step="0.001" value={minStock} onChange={(event) => setMinStock(event.target.value)} /></Field>
+                </div>
+                {!editing ? <p className="muted">Existencias totales a registrar: <strong>{formatQuantityForDisplay(grainTotal)} lb</strong>{grainUnitCost !== null ? ` · precio de compra equivalente por libra: ${formatMoney(grainUnitCost)}` : ''}</p> : null}
+
+                <div className="future-inventory-note">
+                  <h4>Separación de sacos completos y grano abierto</h4>
+                  <p>La base actual guarda una sola existencia total en libras. Todavía no distingue sacos cerrados de mercancía abierta; esa operación queda documentada como pendiente y no se muestra como dato real.</p>
+                </div>
+
+                <div className="presentation-table"><table><thead><tr><th>Usar</th><th>Presentación</th><th>Cantidad en libras</th><th>Precio</th><th>Código</th><th>Principal</th></tr></thead><tbody>
+                  {presentations.map((presentation, index) => (
+                    <tr key={presentation.id ?? index}>
+                      <td><input aria-label={`Usar ${presentation.name}`} type="checkbox" checked={presentation.enabled} onChange={(event) => updatePresentation(index, { enabled: event.target.checked })} /></td>
+                      <td><input value={presentation.name} onChange={(event) => updatePresentation(index, { name: event.target.value })} /></td>
+                      <td><input type="number" min="0.000001" step="0.000001" value={presentation.contains} onChange={(event) => updatePresentation(index, { contains: event.target.value })} disabled={hasHistory && presentation.name === 'Saco completo'} /></td>
+                      <td><input type="number" min="0" step="0.01" value={presentation.price} onChange={(event) => updatePresentation(index, { price: event.target.value })} /></td>
+                      <td><input value={presentation.barcode} onChange={(event) => updatePresentation(index, { barcode: event.target.value })} /></td>
+                      <td><input aria-label={`${presentation.name} principal`} type="radio" name="grain-primary" checked={presentation.primary} onChange={() => setPresentations((current) => current.map((item, itemIndex) => ({ ...item, primary: itemIndex === index })))} /></td>
+                    </tr>
+                  ))}
+                </tbody></table></div>
+                <Button type="button" variant="secondary" onClick={() => setPresentations((current) => [...current, extraPresentation()])}>Añadir otra presentación</Button>
+              </section>
+            ) : null}
+
+            <section className="card form-section-flat">
+              <h3>Apariencia en Nueva venta</h3>
+              <div className="tile-config-grid">
+                <div>
+                  <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => setTile((current) => ({ ...current, enabled: event.target.checked }))} /> Mostrar como tarjeta rápida</label>
+                  <div className="form-grid">
+                    <Field label="Nombre corto opcional" htmlFor="tile-name"><input id="tile-name" value={tile.shortName} onChange={(event) => setTile((current) => ({ ...current, shortName: event.target.value }))} placeholder={name || 'Producto'} /></Field>
+                    <Field label="Grupo" htmlFor="tile-group"><input id="tile-group" type="number" min="1" value={tile.group} onChange={(event) => setTile((current) => ({ ...current, group: event.target.value }))} /></Field>
+                    <Field label="Color" htmlFor="tile-color"><select id="tile-color" value={tile.color} onChange={(event) => setTile((current) => ({ ...current, color: event.target.value }))}>{COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+                    <Field label="Icono" htmlFor="tile-icon"><select id="tile-icon" value={tile.icon} onChange={(event) => setTile((current) => ({ ...current, icon: event.target.value }))}>{ICONS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+                    <Field label="Forma" htmlFor="tile-shape"><select id="tile-shape" value={tile.shape} onChange={(event) => setTile((current) => ({ ...current, shape: event.target.value as PosTileShape }))}>{SHAPES.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
+                  </div>
+                </div>
+                <div className="tile-preview"><span className="muted">Vista previa</span><PosProductIcon icon={tile.icon} color={tile.color} shape={tile.shape} /><strong>{tile.shortName || name || 'Producto'}</strong><small>{kind === 'grain' ? 'Abre selector de presentaciones' : 'Agrega la presentación principal'}</small></div>
+              </div>
+            </section>
+
+            <details className="card form-section">
+              <summary>Configuración avanzada</summary>
+              <div className="form-grid">
+                <Field label="Código interno" htmlFor="product-sku"><input id="product-sku" value={sku} onChange={(event) => setSku(event.target.value)} placeholder="Se genera automáticamente" /></Field>
+                <Field label="Marca" htmlFor="product-brand"><input id="product-brand" value={brand} onChange={(event) => setBrand(event.target.value)} /></Field>
+                {kind === 'normal' ? <Field label="Nombre de la presentación básica" htmlFor="unit-presentation"><input id="unit-presentation" value={unitPresentationName} onChange={(event) => setUnitPresentationName(event.target.value)} /></Field> : null}
+                {kind !== 'service' && kind !== 'grain' ? <Field label="Existencias mínimas" htmlFor="product-min"><input id="product-min" type="number" min="0" step="0.001" value={minStock} onChange={(event) => setMinStock(event.target.value)} /></Field> : null}
+                {editing ? <Field label="Estado" htmlFor="product-status"><select id="product-status" value={status} onChange={(event) => setStatus(event.target.value as EntityStatus)}><option value="active">Activo</option><option value="inactive">Archivado</option></select></Field> : null}
+                <Field label="Justificación si el precio de compra es cero" htmlFor="cost-justification"><input id="cost-justification" value={costJustification} onChange={(event) => setCostJustification(event.target.value)} /></Field>
+              </div>
+              <Field label="Alias para búsqueda" htmlFor="product-aliases"><input id="product-aliases" value={aliases} onChange={(event) => setAliases(event.target.value)} placeholder="Separados por comas" /></Field>
+              <Field label="Descripción" htmlFor="product-description"><textarea id="product-description" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
+            </details>
+
+            <div className="button-row">
+              <Button type="submit" loading={saving}>{editing ? 'Guardar cambios' : 'Guardar producto'}</Button>
+              <Link className="button button-secondary" to="/app/tienda/catalogo">Cancelar</Link>
+            </div>
+          </form>
+        ) : null}
       </div>
     </StoreShell>
   );
+}
+
+function formatQuantityForDisplay(value: number): string {
+  return new Intl.NumberFormat('es-SV', { maximumFractionDigits: 3 }).format(value);
 }

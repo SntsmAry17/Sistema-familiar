@@ -155,8 +155,8 @@ export function CatalogPage() {
             </select>
             <select aria-label="Tipo" value={itemType} onChange={(event) => { setItemType(event.target.value); setPage(0); }}>
               <option value="">Todos los tipos</option>
-              <option value="physical_discrete">Indivisibles</option>
-              <option value="physical_divisible">Divisibles</option>
+              <option value="physical_discrete">Productos normales</option>
+              <option value="physical_divisible">Productos a granel</option>
               <option value="digital_service">Servicios digitales</option>
             </select>
             <select aria-label="Estado" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
@@ -165,9 +165,9 @@ export function CatalogPage() {
               <option value="all">Todos</option>
             </select>
             <select aria-label="Existencias" value={stockState} onChange={(event) => { setStockState(event.target.value as typeof stockState); setPage(0); }}>
-              <option value="all">Todo el stock</option>
+              <option value="all">Todas las existencias</option>
               <option value="available">Disponibles</option>
-              <option value="low">Stock bajo</option>
+              <option value="low">Existencias bajas</option>
               <option value="out">Agotados</option>
             </select>
           </div>
@@ -185,7 +185,7 @@ export function CatalogPage() {
               <tr>
                 <th>Producto</th>
                 <th>Presentación y precio</th>
-                <th>Stock</th>
+                <th>Existencias</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
