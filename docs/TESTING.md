@@ -126,6 +126,14 @@ npm run preview
 ### Interfaz e integración
 
 - Login real, persistencia y rutas de la Fase 1.
+- Registrar un producto normal sin configurar unidades, factores ni presentación básica manualmente.
+- Registrar un producto sin existencias y comprobar que aparece como agotado.
+- Configurar todas las presentaciones de un grano desde una sola ficha.
+- Personalizar la tarjeta rápida durante el registro del producto.
+- Abrir una tarjeta agrupada de grano y agregar una presentación al ticket.
+- Realizar una venta rápida con Cobrar → Confirmar venta.
+- Finalizar una venta y permanecer en Nueva venta para atender al siguiente cliente.
+- Organizar productos frecuentes sin mover los accesos fijos de granos.
 - Búsqueda por texto con tildes.
 - Venta continua, permanencia en Nueva venta y reimpresión del último ticket.
 - Carrito conservado ante errores, navegación y recarga.
@@ -146,3 +154,5 @@ npm run preview
 - Las funciones RPC deben probarse contra Supabase antes de cargar datos reales.
 - No se generaron datos comerciales reales ni ficticios masivos.
 - Las pruebas físicas de escáner e impresora quedan pendientes por falta de hardware.
+- La separación real entre sacos completos y grano abierto requiere una migración/modelo transaccional posterior; no puede validarse con el inventario actual.
+- Las recargas telefónicas son solo una referencia visual hasta existir saldo, proveedores, costes y confirmación real.

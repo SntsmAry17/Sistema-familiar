@@ -18,31 +18,31 @@ En **Tienda → Categorías** también puedes crear una unidad, por ejemplo `arr
 ## Registrar un producto
 
 1. Entra a **Tienda → Catálogo → Nuevo producto**.
-2. Escribe el nombre y selecciona la categoría.
-3. Elige el tipo:
-   - Producto indivisible: se vende en unidades enteras.
-   - Producto divisible: se vende por peso o volumen.
-   - Servicio digital: no usa existencias físicas.
-4. Selecciona la unidad base.
-5. El código interno puede dejarse vacío; el sistema lo genera.
-6. Crea al menos una presentación.
-7. Indica su equivalencia a la unidad base y su precio propio.
-8. Añade códigos de barras si existen.
-9. Si ya conoces el stock inicial, indica cantidad y coste por unidad base.
-10. Guarda.
+2. Elige qué vas a registrar:
+   - **Producto normal**: se vende por unidad, paquete o caja.
+   - **Grano o producto a granel**: se controla en libras.
+   - **Servicio digital**: no usa existencias físicas.
+3. Escribe nombre y categoría.
+4. Para un producto normal, introduce precio de compra, precio de venta, existencias opcionales y código de barras opcional. La unidad, la presentación individual y el código interno se generan automáticamente.
+5. Para un grano, introduce peso del saco, precio de compra por saco, sacos disponibles y grano suelto. Revisa la tabla de presentaciones sugeridas y desactiva las que no uses.
+6. Para un servicio, introduce solamente el precio.
+7. Configura opcionalmente su apariencia en Nueva venta.
+8. Guarda una sola vez.
 
-Si todavía no conoces el coste, deja las existencias en cero y regístralo después en **Agregar existencias**.
+Puedes registrar un producto sin existencias. Aparecerá como agotado y podrás agregar mercadería después. Si conoces el precio de compra, puedes conservarlo aunque las existencias sean cero.
 
-## Crear presentaciones
+## Presentaciones adicionales
 
-Desde el formulario puedes añadir varias presentaciones. Ejemplos:
+Un producto normal puede venderse por paquetes o cajas sin crear un producto duplicado. Usa:
 
-- Media libra: `0.5 lb`.
-- Arroba: `25 lb`.
-- Caja de 24 botellas: `24 unidades`.
-- Docena de huevos: `12 unidades`.
+- Nombre de la presentación.
+- Cantidad que contiene.
+- Precio de venta.
+- Código de barras, si existe.
 
-Cada presentación tiene su propio precio. Cambiar una no cambia las demás.
+Un grano trae presentaciones sugeridas como media libra, libra, media arroba, arroba, medio quintal, quintal y saco completo. Cada una puede tener precio propio y desactivarse si el establecimiento no la utiliza.
+
+La separación entre sacos completos cerrados y grano abierto todavía está pendiente. El formulario solo registra existencias totales; no muestra cantidades abiertas como si fueran datos reales.
 
 ## Buscar productos
 
@@ -60,9 +60,9 @@ La búsqueda por voz depende del navegador y puede usar servicios externos del n
 2. Busca o escanea el producto.
 3. Pulsa **Agregar**.
 4. Selecciona la presentación recibida.
-5. Escribe la cantidad recibida. Esta cantidad se suma al stock.
-6. Introduce el coste por unidad base o el coste total recibido.
-7. Si el coste no cambió, marca **Usar último coste**.
+5. Escribe la cantidad recibida. Esta cantidad se suma a las existencias.
+6. Introduce el precio de compra por unidad base o el total recibido.
+7. Si el precio de compra no cambió, marca **Usar último precio de compra**.
 8. Revisa opcionalmente los precios de venta.
 9. Confirma.
 
@@ -79,7 +79,7 @@ Desde el catálogo o el detalle del producto puedes registrar:
 - Vencido.
 - Pérdida o extravío.
 
-Selecciona la presentación, escribe cantidad, motivo y observaciones. El sistema muestra el stock resultante antes de confirmar.
+Selecciona la presentación, escribe cantidad, motivo y observaciones. El sistema muestra las existencias resultantes antes de confirmar.
 
 ## Hacer un conteo físico
 
@@ -88,7 +88,7 @@ Selecciona la presentación, escribe cantidad, motivo y observaciones. El sistem
 3. Escribe la cantidad real encontrada.
 4. Confirma.
 
-El sistema calcula la diferencia. Si otro usuario cambió el stock mientras contabas, la operación se bloquea y debes revisar la cantidad actualizada.
+El sistema calcula la diferencia. Si otro usuario cambió las existencias mientras contabas, la operación se bloquea y debes revisar la cantidad actualizada.
 
 ## Cambiar precios
 
@@ -100,7 +100,7 @@ En **Historial** puedes filtrar por producto, tipo, fecha y usuario responsable.
 
 ## Alertas
 
-- **Agotado**: stock en cero.
-- **Stock bajo**: stock positivo igual o menor que el mínimo configurado.
-- **Coste pendiente**: no existe coste conocido.
+- **Agotado**: existencias en cero.
+- **Existencias bajas**: existencias positivas iguales o menores que el mínimo configurado.
+- **Precio de compra pendiente**: no existe precio de compra conocido.
 - Los servicios digitales no muestran estado de agotado.

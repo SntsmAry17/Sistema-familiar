@@ -3,8 +3,8 @@
 ## Estado actual
 
 - Rama de trabajo: `feature/phase-03-pos`.
-- Fase actual: Fase 3.3, rediseño integral de interfaz y experiencia de usuario.
-- Estado: rediseño local implementado; typecheck, pruebas unitarias y build pasan.
+- Fase actual: Fase 3.4, simplificación radical de flujos comerciales.
+- Estado: simplificación local implementada; typecheck, pruebas unitarias y build pasan.
 - Migración ya aplicada: `20261205000000_commercial_pos.sql`.
 - Pendiente crítico: aplicar `20261206000000_pos_tile_display_names.sql` en Supabase para habilitar el nombre corto de tarjetas configurado desde el producto.
 - Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
@@ -71,6 +71,56 @@
 - Clientes, cuentas pendientes, devoluciones e historiales reorganizados sin eliminar datos ni permisos.
 - Agenda comercial presentada como vista operativa con prioridades y acceso a las solicitudes existentes.
 - Familia y Personal muestran estados de preparación sin simular funcionalidades todavía inexistentes.
+
+### Fase 3.4 — Simplificación de flujos
+
+- Ficha unificada de producto con una primera decisión: producto normal, grano/producto a granel o servicio digital.
+- Producto normal con nombre, categoría, precio de compra, precio de venta, existencias iniciales opcionales y código de barras opcional; genera código interno, unidad base y presentación unitaria automáticamente.
+- Productos normales sin existencias pueden guardarse y aparecen como agotados; el precio de compra conocido se conserva como referencia.
+- Presentaciones adicionales por paquete/caja usan campos cotidianos: nombre, cantidad que contiene, precio y código.
+- Grano usa una sola ficha para peso del saco, precio por saco, sacos disponibles, grano suelto y tabla editable de presentaciones sugeridas.
+- Apariencia en Nueva venta integrada en la ficha con vista previa, nombre corto, color, icono, forma y grupo.
+- POS divide tarjetas entre accesos fijos para productos a granel y productos frecuentes; los accesos fijos no participan en ordenamiento ni organización de frecuentes.
+- Tarjeta agrupada de grano abre un selector de presentaciones activas con sus precios reales.
+- Acceso visual “Recargas” queda identificado como próximamente disponible; no confirma operaciones reales.
+- Cobro progresivo: primero se seleccionan productos y después el botón Cobrar muestra pagos, cliente, observaciones, cambio y pendiente.
+- Terminología visible adaptada: existencias, precio de compra, cantidad que contiene, producto normal, producto a granel y código interno.
+
+## Requisitos internos pendientes — prioridad alta
+
+### Diseño completado
+
+- Separación visual del formulario por tipo de producto.
+- Área de accesos fijos separada de productos frecuentes.
+- Selector de presentaciones de grano.
+- Flujo de cobro en dos pasos.
+- Identificación visual de Recargas como módulo pendiente.
+- Aviso explícito de que el modelo actual solo conoce existencias totales del grano.
+
+### Funcionalidad reutilizada y verificada localmente
+
+- `save_product` sigue creando productos, unidades base, presentaciones, códigos e inventario inicial.
+- Tarjetas POS, orden personalizado, alfabético, favoritos y más vendidos reutilizan la implementación existente.
+- El carrito, precios por presentación, stock total, caja, fiado, devoluciones e idempotencia no fueron reconstruidos.
+- El precio de compra se convierte internamente a coste por unidad base; para granos se divide el precio del saco entre su peso.
+
+### Funcionalidad interna pendiente
+
+- Separación persistente de sacos completos y grano abierto: requiere estados o ubicaciones internas de inventario, sin duplicar producto ni stock total.
+- Traslado interno al abrir un saco: debe mover una cantidad cerrada al inventario abierto sin compra, venta, ingreso, gasto, ganancia ni pérdida automática.
+- Venta diferenciada de saco cerrado y grano abierto: una presentación de peso equivalente no siempre es la misma operación comercial.
+- Confirmación explícita al abrir saco durante una venta y protección de concurrencia para impedir vender/trasladar simultáneamente el mismo saco.
+- Recargas telefónicas con proveedor, monto, saldo electrónico, saldo adicional, bonificaciones, comisiones y costes.
+- Compras, proveedores, recepción y lista de compras consolidada.
+- Agenda comercial completa y planificación por visitas de proveedores.
+- Aviso directo para abrir una sesión adicional desde Nueva venta cuando la caja esté cerrada; actualmente se abre desde Caja y fondos.
+
+### Verificación pendiente
+
+- Aplicar `20261206000000_pos_tile_display_names.sql` en Supabase.
+- Probar los ocho escenarios de usabilidad con datos ficticios en Supabase.
+- Capturar pantallas reales en computadora, tablet horizontal, tablet vertical y teléfono.
+- Validar con el propietario que los textos sean comprensibles y que el flujo no exija conocer el modelo interno.
 
 ## Archivos importantes
 
@@ -143,6 +193,10 @@
 - El nombre corto de tarjeta se guarda en `product_pos_tiles.display_name`; cuando la migración pendiente no esté aplicada, el POS sigue usando el nombre del producto/presentación.
 - El orden “Más vendidos” usa frecuencia de aparición en tickets de los últimos 30 días, no cantidades físicas; excluye ventas completamente devueltas y líneas totalmente devueltas.
 - Las ventas con caja cerrada no se registran sobre sesiones cerradas; la apertura de una sesión adicional debe confirmarse desde Caja y fondos.
+- La ficha unificada construye internamente presentaciones estándar; el usuario no configura unidades, factores ni presentaciones básicas manualmente.
+- Los productos `physical_divisible` aparecen como accesos fijos agrupados por producto en Nueva venta; no se codifican nombres de granos específicos.
+- Las existencias de grano siguen siendo una sola cantidad total en unidad base; la interfaz no muestra cantidades cerradas/abiertas como datos reales.
+- El acceso Recargas es solo una referencia visual pendiente; no crea ventas ni saldo electrónico.
 
 ## Configuración externa necesaria
 
@@ -189,6 +243,9 @@
 - La apertura de una sesión adicional fuera del horario habitual existe como operación segura, pero debe iniciarse desde Caja y fondos; falta un aviso con acceso directo dentro del POS.
 - Distribuidores, contabilidad y estadísticas son accesos informativos, no módulos implementados.
 - Familia y Personal conservan solo identidad visual y acceso; sus finanzas no están implementadas.
+- El modelo actual no separa sacos completos de grano abierto; el POS solo informa que usa existencias totales.
+- Las recargas telefónicas no tienen modelo de saldo, proveedor, costes ni confirmación real.
+- La ficha unificada administra una sola tarjeta POS principal; tarjetas adicionales ya existentes se conservan, pero su edición completa sigue en Organizar tarjetas.
 
 ## Siguiente fase recomendada
 
