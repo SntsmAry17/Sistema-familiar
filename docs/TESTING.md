@@ -18,7 +18,8 @@ npm run preview
 | `npm run test:run` | 34 pruebas aprobadas en 7 archivos |
 | `npm run build` | Correcto con Vite 6.4.6 |
 | `npm audit` | 0 vulnerabilidades reportadas |
-| Pruebas RLS/integridad reales | Pendientes; Fase 3 aplicada, falta `20261206000000_pos_tile_display_names.sql` |
+| Pruebas RLS/integridad reales | Pendientes; falta aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase real |
+| Análisis sintáctico SQL | `20261207000000_fix_inventory_cost_status_casts.sql` analizado correctamente con `pglast` (8 sentencias) |
 | Escáner físico USB/Bluetooth | Pendiente de dispositivo real |
 | Impresora física | Pendiente de dispositivo real |
 | Reconocimiento de voz real | Pendiente de navegador y micrófono reales |
@@ -150,7 +151,7 @@ npm run preview
 
 ## Limitaciones
 
-- Las migraciones de inventario y punto de venta fueron aplicadas; `20261206000000_pos_tile_display_names.sql` está revisada estáticamente pero pendiente de ejecución real.
+- Las migraciones de inventario y punto de venta fueron aplicadas; `20261207000000_fix_inventory_cost_status_casts.sql` está revisada sintácticamente pero pendiente de ejecución real.
 - Las funciones RPC deben probarse contra Supabase antes de cargar datos reales.
 - No se generaron datos comerciales reales ni ficticios masivos.
 - Las pruebas físicas de escáner e impresora quedan pendientes por falta de hardware.

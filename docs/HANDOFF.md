@@ -6,7 +6,7 @@
 - Fase actual: Fase 3.4, simplificación radical de flujos comerciales.
 - Estado: simplificación local implementada; typecheck, pruebas unitarias y build pasan.
 - Migración ya aplicada: `20261205000000_commercial_pos.sql`.
-- Pendiente crítico: aplicar `20261206000000_pos_tile_display_names.sql` en Supabase para habilitar el nombre corto de tarjetas configurado desde el producto.
+- Pendiente crítico: aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase para corregir los casts de `inventory_cost_status` en `save_product` y `record_inventory_movement`.
 - Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
 
 ## Funcionalidades completadas
@@ -117,7 +117,7 @@
 
 ### Verificación pendiente
 
-- Aplicar `20261206000000_pos_tile_display_names.sql` en Supabase.
+- Aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase y confirmar `20261206000000_pos_tile_display_names.sql` si el entorno todavía no la tiene.
 - Probar los ocho escenarios de usabilidad con datos ficticios en Supabase.
 - Capturar pantallas reales en computadora, tablet horizontal, tablet vertical y teléfono.
 - Validar con el propietario que los textos sean comprensibles y que el flujo no exija conocer el modelo interno.
@@ -128,6 +128,7 @@
 - `supabase/migrations/20261204000000_inventory.sql`
 - `supabase/migrations/20261205000000_commercial_pos.sql`
 - `supabase/migrations/20261206000000_pos_tile_display_names.sql`
+- `supabase/migrations/20261207000000_fix_inventory_cost_status_casts.sql`
 - `src/services/inventoryService.ts`
 - `src/services/commercialService.ts`
 - `src/lib/inventory.ts`
@@ -206,7 +207,7 @@
 4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
 5. Verificar que `inventory_units` contenga las unidades predefinidas.
 6. Aplicar `20261205000000_commercial_pos.sql` (ya aplicada).
-7. Aplicar `20261206000000_pos_tile_display_names.sql`.
+7. Confirmar `20261206000000_pos_tile_display_names.sql` y aplicar `20261207000000_fix_inventory_cost_status_casts.sql`.
 8. Crear una cuenta de caja de ventas y abrir una sesión.
 9. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
 10. Probar roles `store_admin`, `store_manager` y `store_cashier`.
@@ -219,7 +220,7 @@
 
 ## Pruebas pendientes
 
-- Aplicar `20261206000000_pos_tile_display_names.sql` en PostgreSQL real.
+- Aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en PostgreSQL real y repetir el registro autenticado de productos.
 - Aprobación visual del propietario en las resoluciones objetivo.
 - RLS con usuarios ficticios.
 - RPC de catálogo, inventario, caja, venta, devolución y fiado con datos reales de prueba.
@@ -232,7 +233,7 @@
 
 ## Problemas conocidos
 
-- La migración de Fase 3 ya fue aplicada; la migración `20261206000000_pos_tile_display_names.sql` sigue pendiente.
+- La migración de Fase 3 ya fue aplicada; `20261207000000_fix_inventory_cost_status_casts.sql` queda pendiente para corregir `inventory_cost_status` en la base real.
 - La detección del escáner por velocidad/prefijo debe validarse con el modelo físico real.
 - Los reembolsos registrados actualmente son en efectivo; no hay reversa a tarjeta o transferencia.
 - `store_manager` actualmente tiene los mismos permisos de costes que `store_admin`; puede subdividirse después.
@@ -249,7 +250,7 @@
 
 ## Siguiente fase recomendada
 
-No iniciar Fase 4 hasta obtener aprobación visual del rediseño, aplicar la migración `20261206000000_pos_tile_display_names.sql` y verificar ventas, caja, RLS, concurrencia, escáner e impresión en Supabase de prueba.
+No iniciar Fase 4 hasta obtener aprobación visual del rediseño, aplicar `20261207000000_fix_inventory_cost_status_casts.sql`, confirmar `20261206000000_pos_tile_display_names.sql` y verificar ventas, caja, RLS, concurrencia, escáner e impresión en Supabase de prueba.
 
 Luego implementar Fase 4:
 

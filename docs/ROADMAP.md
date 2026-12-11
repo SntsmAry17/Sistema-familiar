@@ -19,7 +19,7 @@
 
 ## Condiciones para avanzar a la Fase 4
 
-1. Aplicar `20261206000000_pos_tile_display_names.sql` en Supabase (`20261205000000_commercial_pos.sql` ya está aplicada).
+1. Aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase; confirmar también `20261206000000_pos_tile_display_names.sql` si todavía no estaba aplicada.
 2. Obtener aprobación visual del rediseño.
 3. Crear una caja de ventas, abrir sesión y registrar una venta ficticia.
 3. Verificar descuento de inventario, cambio, saldo pendiente, devolución y cobro de fiado.

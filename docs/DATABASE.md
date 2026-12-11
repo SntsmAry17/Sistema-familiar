@@ -10,6 +10,7 @@ Las migraciones se encuentran en:
 - `supabase/migrations/20261204000000_inventory.sql`
 - `supabase/migrations/20261205000000_commercial_pos.sql`
 - `supabase/migrations/20261206000000_pos_tile_display_names.sql`
+- `supabase/migrations/20261207000000_fix_inventory_cost_status_casts.sql`
 
 El procedimiento controlado de inicialización se encuentra en:
 
@@ -31,6 +32,10 @@ El procedimiento controlado de inicialización se encuentra en:
 | `sale_status` | `completed`, `partially_returned`, `returned` | Estado de venta |
 | `sale_payment_method` | `cash`, `card`, `transfer`, `other` | Método de pago |
 | `customer_debt_status` | `pending`, `paid`, `cancelled` | Estado de cuenta pendiente |
+| `inventory_item_type` | `physical_discrete`, `physical_divisible`, `digital_service` | Tipo de producto |
+| `inventory_movement_type` | `initial_inventory`, `stock_in`, `adjustment_increase`, `adjustment_decrease`, `family_consumption`, `personal_consumption`, `internal_consumption`, `damaged`, `expired`, `lost`, `physical_count` | Movimiento de inventario |
+| `inventory_cost_status` | `known`, `pending`, `free` | Estado de valoración del coste |
+| `inventory_cost_change_type` | `purchase_cost`, `reference_cost`, `average_cost`, `valuation_correction` | Cambio histórico de coste |
 
 ## Tablas
 
