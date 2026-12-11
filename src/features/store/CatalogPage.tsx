@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Card, Loading } from '../../components/ui';
 import {
   canManageInventory,
@@ -31,6 +31,7 @@ const ACTIONS: QuickAction[] = ['stock_in', 'family_consumption', 'personal_cons
 
 export function CatalogPage() {
   const { workspace, role } = useWorkspaceOutletContext();
+  const location = useLocation();
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [search, setSearch] = useState('');
@@ -47,6 +48,13 @@ export function CatalogPage() {
   const [action, setAction] = useState<{ product: CatalogProduct; mode: QuickAction } | null>(null);
   const includeCosts = canViewInventoryCosts(role);
   const canManage = canManageInventory(role);
+
+  useEffect(() => {
+    const routeNotice = (location.state as { notice?: string } | null)?.notice;
+    if (!routeNotice) return;
+    setNotice(routeNotice);
+    window.history.replaceState({}, document.title);
+  }, [location.state]);
 
   const load = async () => {
     if (!isSupabaseConfigured) {

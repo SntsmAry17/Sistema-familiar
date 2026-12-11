@@ -38,7 +38,7 @@ function requireSupabase() {
 }
 
 function throwIfError(error: PostgrestError | null): void {
-  if (error) throw new Error(readableError(error));
+  if (error) throw error;
 }
 
 async function currentUserId(): Promise<string> {

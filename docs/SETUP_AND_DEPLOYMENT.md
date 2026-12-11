@@ -128,7 +128,7 @@ npm audit
 npm run preview
 ```
 
-Resultados de esta sesión: typecheck correcto, 30 pruebas aprobadas, build correcto y `npm audit` sin vulnerabilidades.
+Resultados de esta sesión: typecheck correcto, 34 pruebas aprobadas en 7 archivos, build correcto y `npm audit` sin vulnerabilidades.
 
 ## Despliegue en Cloudflare Pages
 

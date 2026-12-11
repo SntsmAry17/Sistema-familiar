@@ -641,7 +641,10 @@ export function PosPage() {
                 </div>
                 {tileSort === 'custom' && pages.length > 1 ? (
                   <div className="pos-mode-tabs" aria-label="Páginas de tarjetas">
-                    {pages.map((page, index) => <button key={page} type="button" className={`button button-secondary ${index === tilePage ? 'is-active' : ''}`} onClick={() => setTilePage(index)}>Grupo {page}</button>)}
+                    {pages.map((page, index) => {
+                      const categoryNames = [...new Set(sortedTiles.filter((tile) => tile.page_number === page).map((tile) => tile.product?.category?.name).filter(Boolean))];
+                      return <button key={page} type="button" className={`button button-secondary ${index === tilePage ? 'is-active' : ''}`} onClick={() => setTilePage(index)}>{categoryNames.length === 1 ? categoryNames[0] : `Grupo ${page}`}</button>;
+                    })}
                   </div>
                 ) : null}
                 {visibleTiles.length === 0 ? (

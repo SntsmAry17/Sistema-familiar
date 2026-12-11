@@ -214,7 +214,7 @@
 ## Pruebas realizadas
 
 - `npm run typecheck` — correcto.
-- `npm run test:run` — 30 pruebas aprobadas.
+- `npm run test:run` — 34 pruebas aprobadas en 7 archivos.
 - `npm run build` — correcto.
 
 ## Pruebas pendientes

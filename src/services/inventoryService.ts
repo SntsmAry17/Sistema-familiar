@@ -51,14 +51,56 @@ function requireSupabase() {
 }
 
 function throwIfError(error: PostgrestError | null): void {
-  if (error) throw new Error(readableError(error));
+  if (error) throw error;
+}
+
+interface ServiceErrorDetails {
+  message: string;
+  code?: string;
+  details?: string;
+  hint?: string;
+}
+
+const textValue = (value: unknown): string | undefined => {
+  if (typeof value !== 'string' || !value.trim() || value === '[object Object]') return undefined;
+  return value.trim();
+};
+
+export function serviceErrorDetails(error: unknown): ServiceErrorDetails {
+  if (error instanceof Error) return { message: error.message || 'Error desconocido.' };
+  if (typeof error === 'string') return { message: error };
+  if (error && typeof error === 'object') {
+    const record = error as Record<string, unknown>;
+    const message = textValue(record.message)
+      ?? textValue(record.details)
+      ?? textValue(record.hint)
+      ?? 'No se pudo completar la operación en Supabase.';
+    return {
+      message,
+      code: textValue(record.code),
+      details: textValue(record.details),
+      hint: textValue(record.hint),
+    };
+  }
+  return { message: 'No se pudo completar la operación.' };
 }
 
 export function readableError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  if (message.includes('duplicate key')) return 'Ya existe un registro con esos datos.';
-  if (message.includes('row-level security')) return 'No tienes permisos para realizar esta operación.';
-  return message;
+  const extracted = serviceErrorDetails(error);
+  let message = extracted.message;
+  if (message.includes('duplicate key')) message = 'Ya existe un registro con esos datos.';
+  else if (message.includes('row-level security') || message.includes('permission denied')) message = 'No tienes permisos para realizar esta operación.';
+  else if (message.includes('does not exist') && message.includes('save_product')) message = 'La función de guardado del catálogo no está disponible en Supabase. Verifica que la migración de inventario esté aplicada.';
+  else if (message.includes('foreign key')) message = 'Algún dato relacionado ya no existe. Actualiza la página y revisa categoría, unidad o producto.';
+  else if (message.includes('invalid input syntax')) message = 'Algún campo contiene un formato inválido para Supabase.';
+  else if (message.includes('not-null') || message.includes('null value')) message = 'Falta un campo obligatorio en la operación.';
+
+  const technical = [
+    extracted.details && extracted.details !== extracted.message ? `Detalle: ${extracted.details}` : null,
+    extracted.hint ? `Sugerencia: ${extracted.hint}` : null,
+    extracted.code ? `Código: ${extracted.code}` : null,
+  ].filter(Boolean);
+  return [message, ...technical].join(' ');
 }
 
 export async function fetchCategories(workspaceId: string): Promise<ProductCategory[]> {

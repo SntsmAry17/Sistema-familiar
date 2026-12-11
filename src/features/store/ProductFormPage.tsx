@@ -105,6 +105,7 @@ export function ProductFormPage() {
   const [kind, setKind] = useState<ProductKind>('normal');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveOperation, setSaveOperation] = useState({ key: newIdempotencyKey(), fingerprint: '' });
   const [error, setError] = useState<string | null>(null);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [units, setUnits] = useState<InventoryUnit[]>([]);
@@ -229,6 +230,8 @@ export function ProductFormPage() {
   const grainUnitCost = Number(sackWeight || 0) > 0 && sackCost.trim() !== '' ? Number(sackCost) / Number(sackWeight) : null;
   const itemType: InventoryItemType = kind === 'service' ? 'digital_service' : kind === 'grain' ? 'physical_divisible' : 'physical_discrete';
   const firstEnabledPresentation = presentations.find((presentation) => presentation.enabled);
+  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const defaultTilePage = Math.max(1, categories.findIndex((category) => category.id === categoryId) + 1);
 
   const priceWarnings = useMemo(() => {
     const cost = kind === 'grain' ? grainUnitCost : purchasePrice.trim() === '' ? Number(purchasePrice) : null;
@@ -357,21 +360,37 @@ export function ProductFormPage() {
       setError('Introduce el precio del servicio.');
       return;
     }
+    if ((kind === 'normal' || kind === 'service') && !Number.isFinite(Number(salePrice))) {
+      setError('El precio de venta debe ser un número válido.');
+      return;
+    }
+    if (kind === 'normal' && purchasePrice.trim() !== '' && !Number.isFinite(Number(purchasePrice))) {
+      setError('El precio de compra debe ser un número válido.');
+      return;
+    }
+    if (kind === 'normal' && stock.trim() !== '' && (!Number.isFinite(Number(stock)) || Number(stock) < 0)) {
+      setError('Las existencias iniciales deben ser un número válido mayor o igual que cero.');
+      return;
+    }
     if (kind === 'grain') {
-      if (Number(sackWeight || 0) <= 0) {
+      if (!Number.isFinite(Number(sackWeight)) || Number(sackWeight || 0) <= 0) {
         setError('Introduce el peso del saco en libras.');
+        return;
+      }
+      if ([sackCost, sackCount, loosePounds].some((value) => value.trim() !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0))) {
+        setError('Revisa que precio y cantidades del grano sean números válidos.');
         return;
       }
       if (!firstEnabledPresentation) {
         setError('Activa al menos una presentación para vender el grano.');
         return;
       }
-      if (presentations.some((presentation) => presentation.enabled && (!presentation.name.trim() || Number(presentation.contains) <= 0 || presentation.price.trim() === ''))) {
+      if (presentations.some((presentation) => presentation.enabled && (!presentation.name.trim() || !Number.isFinite(Number(presentation.contains)) || Number(presentation.contains) <= 0 || presentation.price.trim() === '' || !Number.isFinite(Number(presentation.price))))) {
         setError('Completa nombre, cantidad y precio en las presentaciones activas. Puedes desactivar las que no uses.');
         return;
       }
     }
-    if (kind === 'normal' && presentations.some((presentation) => presentation.enabled && (!presentation.name.trim() || Number(presentation.contains) <= 0 || presentation.price.trim() === ''))) {
+    if (kind === 'normal' && presentations.some((presentation) => presentation.enabled && (!presentation.name.trim() || !Number.isFinite(Number(presentation.contains)) || Number(presentation.contains) <= 0 || presentation.price.trim() === '' || !Number.isFinite(Number(presentation.price))))) {
       setError('Completa las presentaciones adicionales o desactívalas.');
       return;
     }
@@ -395,32 +414,50 @@ export function ProductFormPage() {
       return;
     }
 
-    setSaving(true);
-    try {
-      const productId = await saveProduct({
-        id,
-        workspace_id: workspace.id,
-        category_id: categoryId,
-        sku: sku.trim() || undefined,
-        name: name.trim(),
-        description: description.trim() || undefined,
-        brand: brand.trim() || undefined,
-        aliases: aliases.split(',').map((alias) => alias.trim()).filter(Boolean),
-        item_type: itemType,
-        base_unit_id: kind === 'service' ? null : unitId,
-        allows_fractional: kind === 'grain',
-        min_stock: kind === 'service' ? 0 : Number(minStock || 0),
-        status,
-        presentations: cleanPresentations,
-        initial_stock: editing ? 0 : initialStock,
-        initial_cost: editing ? null : initialCost,
-        cost_justification: costJustification.trim() || undefined,
-        initial_reason: 'Registro inicial',
-        change_reason: editing ? 'Actualización de catálogo' : 'Registro inicial',
-        idempotency_key: newIdempotencyKey(),
-      });
+    const productPayload = {
+      id,
+      workspace_id: workspace.id,
+      category_id: categoryId,
+      sku: sku.trim() || undefined,
+      name: name.trim(),
+      description: description.trim() || undefined,
+      brand: brand.trim() || undefined,
+      aliases: aliases.split(',').map((alias) => alias.trim()).filter(Boolean),
+      item_type: itemType,
+      base_unit_id: kind === 'service' ? null : unitId,
+      allows_fractional: kind === 'grain',
+      min_stock: kind === 'service' ? 0 : Number(minStock || 0),
+      status,
+      presentations: cleanPresentations,
+      initial_stock: editing ? 0 : initialStock,
+      initial_cost: editing ? null : initialCost,
+      cost_justification: costJustification.trim() || undefined,
+      initial_reason: 'Registro inicial',
+      change_reason: editing ? 'Actualización de catálogo' : 'Registro inicial',
+      idempotency_key: '',
+    };
+    const fingerprint = JSON.stringify({ ...productPayload, idempotency_key: undefined });
+    let operationKey = saveOperation.key;
+    if (saveOperation.fingerprint !== fingerprint) {
+      operationKey = newIdempotencyKey();
+      setSaveOperation({ key: operationKey, fingerprint });
+    }
+    productPayload.idempotency_key = operationKey;
 
-      if (tile.enabled || tile.id) {
+    setSaving(true);
+    let productId: string;
+    try {
+      productId = await saveProduct(productPayload);
+    } catch (err) {
+      console.error('Error al guardar el producto en Supabase', err);
+      setError(readableError(err));
+      setSaving(false);
+      return;
+    }
+
+    let tileWarning: string | null = null;
+    if (tile.enabled || tile.id) {
+      try {
         await savePosTile({
           id: tile.id,
           workspace_id: workspace.id,
@@ -430,10 +467,15 @@ export function ProductFormPage() {
           icon_key: tile.icon,
           color_key: tile.color,
           shape: tile.shape,
-          page_number: Math.max(1, Number(tile.group || 1)),
+          page_number: tile.id ? Math.max(1, Number(tile.group || 1)) : defaultTilePage,
           sort_order: Number(tile.order || 0),
           status: tile.enabled ? 'active' : 'inactive',
         });
+      } catch (err) {
+        console.error('El producto se guardó, pero la tarjeta POS falló', err);
+        tileWarning = `Producto guardado correctamente, pero la tarjeta rápida no pudo configurarse: ${readableError(err)}`;
+      }
+      try {
         await updateProductVisual({
           workspace_id: workspace.id,
           product_id: productId,
@@ -441,12 +483,17 @@ export function ProductFormPage() {
           pos_color_key: tile.color,
           pos_shape: tile.shape,
         });
+      } catch (err) {
+        console.error('El producto se guardó, pero su apariencia POS falló', err);
+        tileWarning = tileWarning ?? `Producto guardado correctamente, pero su apariencia general no pudo actualizarse: ${readableError(err)}`;
       }
-      navigate(`/app/tienda/catalogo/${productId}`);
-    } catch (err) {
-      setError(readableError(err));
-      setSaving(false);
     }
+
+    navigate('/app/tienda/catalogo', {
+      state: {
+        notice: tileWarning ?? (editing ? 'Producto actualizado correctamente.' : 'Producto guardado correctamente.'),
+      },
+    });
   };
 
   return (
@@ -565,11 +612,11 @@ export function ProductFormPage() {
                   <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => setTile((current) => ({ ...current, enabled: event.target.checked }))} /> Mostrar como tarjeta rápida</label>
                   <div className="form-grid">
                     <Field label="Nombre corto opcional" htmlFor="tile-name"><input id="tile-name" value={tile.shortName} onChange={(event) => setTile((current) => ({ ...current, shortName: event.target.value }))} placeholder={name || 'Producto'} /></Field>
-                    <Field label="Grupo" htmlFor="tile-group"><input id="tile-group" type="number" min="1" value={tile.group} onChange={(event) => setTile((current) => ({ ...current, group: event.target.value }))} /></Field>
                     <Field label="Color" htmlFor="tile-color"><select id="tile-color" value={tile.color} onChange={(event) => setTile((current) => ({ ...current, color: event.target.value }))}>{COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
                     <Field label="Icono" htmlFor="tile-icon"><select id="tile-icon" value={tile.icon} onChange={(event) => setTile((current) => ({ ...current, icon: event.target.value }))}>{ICONS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
                     <Field label="Forma" htmlFor="tile-shape"><select id="tile-shape" value={tile.shape} onChange={(event) => setTile((current) => ({ ...current, shape: event.target.value as PosTileShape }))}>{SHAPES.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
                   </div>
+                  <p className="muted">La tarjeta se ubicará automáticamente en el grupo de la categoría “{selectedCategory?.name ?? 'Sin categoría'}”.{tile.id && Number(tile.group || 1) !== defaultTilePage ? ` Esta tarjeta conservará su grupo actual (${tile.group}).` : ''}</p>
                 </div>
                 <div className="tile-preview"><span className="muted">Vista previa</span><PosProductIcon icon={tile.icon} color={tile.color} shape={tile.shape} /><strong>{tile.shortName || name || 'Producto'}</strong><small>{kind === 'grain' ? 'Abre selector de presentaciones' : 'Agrega la presentación principal'}</small></div>
               </div>

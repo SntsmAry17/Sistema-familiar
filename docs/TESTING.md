@@ -15,7 +15,7 @@ npm run preview
 | Verificación | Resultado |
 |---|---|
 | `npm run typecheck` | Correcto |
-| `npm run test:run` | 30 pruebas aprobadas en 6 archivos |
+| `npm run test:run` | 34 pruebas aprobadas en 7 archivos |
 | `npm run build` | Correcto con Vite 6.4.6 |
 | `npm audit` | 0 vulnerabilidades reportadas |
 | Pruebas RLS/integridad reales | Pendientes; Fase 3 aplicada, falta `20261206000000_pos_tile_display_names.sql` |
