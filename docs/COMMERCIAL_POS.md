@@ -7,7 +7,7 @@ La Fase 3 añade la primera versión operativa del punto de venta:
 - Cuentas de efectivo separadas: caja de ventas, fondo de distribuidores, reservas, banco y otras cuentas.
 - Apertura y cierre de sesiones de caja con fondo contado, monto esperado, conteo final y diferencia.
 - Entradas, retiros y transferencias internas auditadas.
-- Venta con tarjetas rápidas, búsqueda manual, escáner, ticket lateral y múltiples métodos de pago.
+- Venta con tarjetas rápidas, búsqueda manual, escáner, ticket lateral y cobro en efectivo simplificado.
 - Descuento automático de inventario por presentación y factor de conversión.
 - Ventas a crédito con cliente y cobro posterior del fiado.
 - Devoluciones que restauran inventario y reducen deuda o efectivo.
@@ -15,6 +15,7 @@ La Fase 3 añade la primera versión operativa del punto de venta:
 - Menú lateral colapsable, persistente, responsive y filtrado por permisos.
 - Interfaz rediseñada en Fase 3.3 con layout de ancho completo, sistema visual compartido y tarjetas configurables desde el producto.
 - Fase 3.4: tarjetas agrupadas por producto a granel, accesos fijos separados de productos frecuentes y cobro progresivo.
+- Fase 3.5: ticket simplificado, cobro en una ventana amplia, sugerencias de efectivo, fiado parcial/completo y devolución directa desde el historial.
 - Captura global del escáner dentro del espacio Tienda.
 - Solicitudes de productos para códigos desconocidos.
 
@@ -32,9 +33,9 @@ Sin una sesión abierta el punto de venta no confirma ventas. Un código escanea
 
 ## Uso del punto de venta
 
-- El punto de venta ofrece tres modos: Nueva venta, Cobrar fiado y Devolución.
+- El punto de venta conserva una sola operación: la venta actual. Cobrar fiado se abre desde **Cuentas por cobrar** y devoluciones desde su propia pantalla o el historial.
 - La izquierda muestra búsqueda, accesos fijos y productos frecuentes.
-- La derecha muestra el ticket activo, cantidades, precios y total.
+- La derecha muestra el ticket activo, cantidades mediante +/−, subtotal por línea y total.
 - Los accesos fijos agrupan productos a granel por producto; no se ordenan con los frecuentes ni cambian al organizar tarjetas.
 - Al pulsar una tarjeta de grano se abre un selector con todas las presentaciones activas y precios reales. La presentación elegida se agrega al ticket.
 - Recargas aparece solo como acceso pendiente; no confirma operaciones ni crea saldo electrónico.
@@ -43,10 +44,10 @@ Sin una sesión abierta el punto de venta no confirma ventas. Un código escanea
 - El carrito se conserva en el navegador por workspace mientras no se confirma.
 - Si la venta falla, el carrito no se borra.
 - Si hay incertidumbre por conexión, usar **Comprobar venta** antes de reintentar.
-- Después de una venta exitosa se limpia el carrito, permanece el modo Nueva venta y queda disponible la impresión del último ticket.
-- **Cobrar** muestra progresivamente métodos de pago, cliente para saldo pendiente y observaciones. El primer monto recibido se precarga con el total para una venta rápida.
-- Un saldo pendiente exige cliente.
-- El pago en efectivo siempre se registra en la cuenta de la sesión. Otros métodos pueden asociarse opcionalmente a una cuenta interna.
+- Después de una venta exitosa se limpia el carrito y aparece una confirmación con total, recibido, cambio y saldo pendiente hasta pulsar **Siguiente venta**; el ticket queda disponible para imprimir/reimprimir.
+- **Cobrar** abre una ventana amplia con el total destacado, sugerencias de billetes sencillos, pago exacto y el efectivo recibido.
+- **Fiado o pago parcial** reduce el cobro inicial, exige cliente existente o creación rápida y muestra observaciones solo cuando es necesario. **Sin pago inicial** registra un fiado completo.
+- El pago en efectivo siempre se registra en la cuenta de la sesión. La base y el RPC conservan soporte para otros métodos, pero la interfaz actual solo muestra efectivo para reducir errores de caja.
 - **Organizar tarjetas** activa un modo interno para reordenar, mover de pestaña, mostrar/ocultar y ajustar apariencia sin entrar a cada producto; no altera los accesos fijos de granos.
 - El orden alfabético, personalizado, favoritos locales y más vendidos está implementado. “Más vendidos” cuenta apariciones en tickets de los últimos 30 días, excluye ventas devueltas por completo y descuenta líneas totalmente devueltas.
 
@@ -93,7 +94,8 @@ La detección por velocidad no es una garantía universal. No se declara compati
 ## Devoluciones y fiado
 
 - Una devolución reduce primero la deuda pendiente de esa venta; el resto se devuelve en efectivo desde una sesión abierta.
-- Un cobro de fiado exige una sesión abierta y entra a su cuenta.
+- El historial enlaza cada venta con **Registrar devolución** usando su número; la pantalla precarga el ticket, permite devolver todo y estima reembolso/ajuste de deuda antes de confirmar.
+- Un cobro de fiado exige una sesión abierta y entra a su cuenta; desde el ticket hay un acceso secundario a **Cuentas por cobrar**.
 - La versión actual procesa reembolsos monetarios en efectivo. Reembolsos a tarjeta/transferencia deben definirse en una fase posterior.
 - Si la caja está cerrada, la interfaz indica que debe abrirse una sesión desde Caja y fondos. Una sesión adicional fuera del horario habitual debe abrirse explícitamente, con su propio fondo, historial y cierre; no se escribe sobre una sesión cerrada.
 

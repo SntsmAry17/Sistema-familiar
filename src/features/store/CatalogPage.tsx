@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { AlertTriangle, Eye, History, PackagePlus, Pencil, Scale, Utensils } from 'lucide-react';
 import { Alert, Button, Card, Loading } from '../../components/ui';
 import {
   canManageInventory,
@@ -27,7 +28,16 @@ import { VoiceSearchButton } from './VoiceSearchButton';
 
 const PAGE_SIZE = 20;
 type QuickAction = Exclude<InventoryMovementType, 'initial_inventory'>;
-const ACTIONS: QuickAction[] = ['stock_in', 'family_consumption', 'personal_consumption', 'internal_consumption', 'damaged', 'expired', 'lost', 'physical_count'];
+type ActionOptions = Array<{ value: QuickAction; label: string }>;
+const CONSUMPTION_OPTIONS: ActionOptions = [
+  { value: 'family_consumption', label: 'Consumo familiar' },
+  { value: 'personal_consumption', label: 'Consumo personal' },
+];
+const LOSS_OPTIONS: ActionOptions = [
+  { value: 'damaged', label: 'Producto dañado' },
+  { value: 'expired', label: 'Producto vencido' },
+  { value: 'lost', label: 'Producto perdido' },
+];
 
 export function CatalogPage() {
   const { workspace, role } = useWorkspaceOutletContext();
@@ -45,7 +55,7 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [action, setAction] = useState<{ product: CatalogProduct; mode: QuickAction } | null>(null);
+  const [action, setAction] = useState<{ product: CatalogProduct; mode: QuickAction; options?: ActionOptions } | null>(null);
   const includeCosts = canViewInventoryCosts(role);
   const canManage = canManageInventory(role);
 
@@ -220,19 +230,13 @@ export function CatalogPage() {
                       <details className="actions-menu">
                         <summary className="button button-secondary button-small">Acciones</summary>
                         <div className="actions-menu-list">
-                          <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}`}>Ver detalle</Link>
-                          {canManage ? <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}/editar`}>Editar</Link> : null}
-                          {ACTIONS.map((mode) => (
-                            <button
-                              key={mode}
-                              type="button"
-                              className="button button-ghost button-small"
-                              disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'}
-                              onClick={() => setAction({ product, mode })}
-                            >
-                              {mode === 'stock_in' ? 'Agregar existencias' : mode === 'physical_count' ? 'Conteo físico' : mode.replace('_', ' ')}
-                            </button>
-                          ))}
+                          <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}`}><Eye size={15} aria-hidden /> Ver producto</Link>
+                          {canManage ? <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}/editar`}><Pencil size={15} aria-hidden /> Editar producto</Link> : null}
+                          <button type="button" className="button button-ghost button-small" disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'} onClick={() => setAction({ product, mode: 'stock_in' })}><PackagePlus size={15} aria-hidden /> Agregar existencias</button>
+                          <button type="button" className="button button-ghost button-small" disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'} onClick={() => setAction({ product, mode: 'family_consumption', options: CONSUMPTION_OPTIONS })}><Utensils size={15} aria-hidden /> Registrar consumo</button>
+                          <button type="button" className="button button-ghost button-small" disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'} onClick={() => setAction({ product, mode: 'damaged', options: LOSS_OPTIONS })}><AlertTriangle size={15} aria-hidden /> Registrar pérdida</button>
+                          <button type="button" className="button button-ghost button-small" disabled={!canManage || product.item_type === 'digital_service' || product.status !== 'active'} onClick={() => setAction({ product, mode: 'physical_count' })}><Scale size={15} aria-hidden /> Ajustar existencias</button>
+                          <Link className="button button-ghost button-small" to={`/app/tienda/catalogo/${product.id}#movimientos`}><History size={15} aria-hidden /> Ver movimientos</Link>
                         </div>
                       </details>
                     </td>
@@ -256,6 +260,7 @@ export function CatalogPage() {
           workspaceId={workspace.id}
           product={action.product}
           mode={action.mode}
+          modeOptions={action.options}
           role={role}
           onClose={() => setAction(null)}
           onSaved={() => { setAction(null); setNotice('Movimiento registrado.'); void load(); }}

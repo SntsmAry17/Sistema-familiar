@@ -6,6 +6,7 @@ import {
   canManageCash,
   canOperateSales,
   cartTotal,
+  cashSuggestions,
   paymentSummary,
   processScannerKey,
   setCartQuantity,
@@ -110,6 +111,12 @@ describe('carrito del punto de venta', () => {
       change: 0,
       balance: 4,
     });
+  });
+
+  it('sugiere el entero superior y denominaciones sencillas', () => {
+    expect(cashSuggestions(3.5)).toEqual([4, 5, 10, 20]);
+    expect(cashSuggestions(8.75)).toEqual([9, 10, 20, 50]);
+    expect(cashSuggestions(5)).toEqual([5, 6, 10, 20]);
   });
 
   it('construye una carga de venta idempotente', () => {

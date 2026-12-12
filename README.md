@@ -27,7 +27,7 @@ La Fase 1 estableció la plataforma base. La **Fase 2** añadió catálogo e inv
 - Operaciones transaccionales e idempotentes mediante funciones RPC.
 - Búsqueda por texto normalizado, código de barras y voz cuando el navegador lo permite.
 - Caja y fondos separados con apertura, cierre, transferencias y auditoría.
-- Punto de venta con tarjetas configurables, carrito, pagos, cambio y ticket.
+- Punto de venta con tarjetas configurables, carrito, cobro en efectivo, sugerencias de billetes, cambio y ticket.
 - Descuento automático de inventario por presentación al vender.
 - Clientes, ventas a crédito, cobro de fiado y devoluciones.
 - Captura global/contextual del escáner dentro del espacio comercial.

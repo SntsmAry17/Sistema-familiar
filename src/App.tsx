@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './features/auth/AuthContext';
 import { LoginPage } from './features/auth/LoginPage';
@@ -27,6 +28,16 @@ import { FamilyPage } from './features/family/FamilyPage';
 import { PersonalPage } from './features/personal/PersonalPage';
 
 export default function App() {
+  useEffect(() => {
+    const preventNumberWheel = (event: WheelEvent) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === 'number' && document.activeElement === event.target) {
+        event.target.blur();
+      }
+    };
+    document.addEventListener('wheel', preventNumberWheel, { passive: true });
+    return () => document.removeEventListener('wheel', preventNumberWheel);
+  }, []);
+
   return (
     <BrowserRouter>
       <AuthProvider>

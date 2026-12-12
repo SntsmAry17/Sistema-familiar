@@ -131,7 +131,7 @@ export async function saveCategory(input: {
   name: string;
   description?: string;
   status?: EntityStatus;
-}): Promise<void> {
+}): Promise<ProductCategory> {
   const client = requireSupabase();
   const values = {
     workspace_id: input.workspace_id,
@@ -140,10 +140,11 @@ export async function saveCategory(input: {
     status: input.status ?? 'active',
   };
   const query = input.id
-    ? client.from('product_categories').update(values).eq('id', input.id).eq('workspace_id', input.workspace_id)
-    : client.from('product_categories').insert(values);
-  const { error } = await query;
+    ? client.from('product_categories').update(values).eq('id', input.id).eq('workspace_id', input.workspace_id).select().single()
+    : client.from('product_categories').insert(values).select().single();
+  const { data, error } = await query;
   throwIfError(error);
+  return data as ProductCategory;
 }
 
 export async function saveUnit(input: {

@@ -3,8 +3,8 @@
 ## Estado actual
 
 - Rama de trabajo: `feature/phase-03-pos`.
-- Fase actual: Fase 3.4, simplificación radical de flujos comerciales.
-- Estado: simplificación local implementada; typecheck, pruebas unitarias y build pasan.
+- Fase actual: Fase 3.5, mejoras de usabilidad comercial.
+- Estado: bloque A implementado localmente; typecheck, pruebas unitarias y build pasan.
 - Migración ya aplicada: `20261205000000_commercial_pos.sql`.
 - Pendiente crítico: aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase para corregir los casts de `inventory_cost_status` en `save_product` y `record_inventory_movement`.
 - Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
@@ -45,7 +45,7 @@
 - Entradas, retiros y transferencias internas.
 - Punto de venta continuo con tarjetas rápidas paginadas y ticket lateral.
 - Búsqueda manual, escáner global/contextual y voz.
-- Pagos en efectivo, tarjeta, transferencia u otro; cuenta destino opcional para pagos no monetarios.
+- Modelo/RPC de pagos en efectivo, tarjeta, transferencia u otro; cuenta destino opcional para pagos no monetarios.
 - Cambio, saldo pendiente, clientes, fiado y cobros.
 - Descuento automático de inventario por presentación.
 - Devoluciones con restauración de stock y reembolso/reducción de deuda.
@@ -62,7 +62,7 @@
 - Sistema visual compartido basado en fondo gris claro, tarjetas blancas, bordes sutiles, color principal verde petróleo y Lucide Icons.
 - Navegación reorganizada en General, Inventario, Caja y fondos, Ventas, Agenda y Módulos futuros.
 - Panel de la tienda enfocado en la jornada: estado de caja, nueva venta, resumen, pendientes y accesos compactos.
-- Punto de venta dividido entre búsqueda/tarjetas y ticket persistente, con modos Nueva venta, Cobrar fiado y Devolución.
+- Punto de venta dividido entre búsqueda/tarjetas y ticket persistente; la Fase 3.5 consolidó después esas operaciones en una sola pantalla de venta.
 - Organización interna de tarjetas con pestañas, flechas de posición, visibilidad, formas y orden alfabético/personalizado.
 - Configuración de tarjeta rápida integrada en el formulario del producto, con vista previa y nombre corto.
 - Catálogo reorganizado como lista densa con filtros compactos y acciones contextuales.
@@ -83,8 +83,23 @@
 - POS divide tarjetas entre accesos fijos para productos a granel y productos frecuentes; los accesos fijos no participan en ordenamiento ni organización de frecuentes.
 - Tarjeta agrupada de grano abre un selector de presentaciones activas con sus precios reales.
 - Acceso visual “Recargas” queda identificado como próximamente disponible; no confirma operaciones reales.
-- Cobro progresivo: primero se seleccionan productos y después el botón Cobrar muestra pagos, cliente, observaciones, cambio y pendiente.
+- Cobro progresivo: primero se seleccionan productos y después el botón Cobrar muestra la confirmación monetaria; la Fase 3.5 lo convirtió en ventana amplia de efectivo.
 - Terminología visible adaptada: existencias, precio de compra, cantidad que contiene, producto normal, producto a granel y código interno.
+
+### Fase 3.5 — Usabilidad comercial
+
+- Catálogo con menú de acciones agrupadas e iconos: ver, editar, agregar existencias, consumo, pérdida, ajuste e historial.
+- Movimientos rápidos con operación preseleccionada, presentación principal por defecto, selector de presentación solo cuando hay alternativas y cambio interno entre consumo familiar/personal o dañado/vencido/perdido.
+- Detalle de producto resumido con existencias, precio principal, coste de referencia, estado, acciones directas y secciones plegables de presentaciones, costes e historiales.
+- Formulario de producto con creación inline de categoría, selección automática y protección contra nombres duplicados.
+- Campos numéricos sin botones de incremento y sin cambio accidental con la rueda; el desplazamiento de página sigue disponible.
+- POS de una sola operación: se eliminaron las pestañas Nueva venta/Cobrar fiado/Devolución; fiado y devolución se acceden como operaciones secundarias.
+- Ticket simplificado con cantidad mediante botones +/−, retiro explícito y sin edición de precio en caja.
+- Cobro en efectivo dentro de una ventana amplia: total destacado, sugerencias monetarias, pago exacto, campo grande, cambio y saldo pendiente.
+- Fiado completo o pago parcial desde el mismo cobro, con cliente existente o creación rápida y observaciones solo cuando el modo está activo.
+- Confirmación posterior con total, efectivo recibido, cambio, saldo pendiente, impresión y acción principal “Siguiente venta”.
+- Historial de ventas enlaza directamente a devoluciones por número; la devolución precarga la venta, permite devolver todo el ticket y estima reembolso/ajuste de deuda.
+- La navegación usa `Tienda → Cuentas por cobrar` para cobrar fiados anteriores sin abandonar el carrito guardado localmente.
 
 ## Requisitos internos pendientes — prioridad alta
 
@@ -93,7 +108,7 @@
 - Separación visual del formulario por tipo de producto.
 - Área de accesos fijos separada de productos frecuentes.
 - Selector de presentaciones de grano.
-- Flujo de cobro en dos pasos.
+- Flujo de cobro separado del armado del ticket en una ventana amplia.
 - Identificación visual de Recargas como módulo pendiente.
 - Aviso explícito de que el modelo actual solo conoce existencias totales del grano.
 
@@ -215,7 +230,7 @@
 ## Pruebas realizadas
 
 - `npm run typecheck` — correcto.
-- `npm run test:run` — 34 pruebas aprobadas en 7 archivos.
+- `npm run test:run` — 35 pruebas aprobadas en 7 archivos.
 - `npm run build` — correcto.
 
 ## Pruebas pendientes

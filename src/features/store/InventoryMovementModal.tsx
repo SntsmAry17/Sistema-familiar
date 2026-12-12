@@ -18,6 +18,7 @@ interface Props {
   workspaceId: string;
   product: CatalogProduct;
   mode: MovementMode;
+  modeOptions?: Array<{ value: MovementMode; label: string }>;
   role: WorkspaceRole;
   onClose: () => void;
   onSaved: () => void;
@@ -33,12 +34,13 @@ const NEGATIVE_MODES: MovementMode[] = [
   'lost',
 ];
 
-export function InventoryMovementModal({ workspaceId, product, mode, role, onClose, onSaved }: Props) {
+export function InventoryMovementModal({ workspaceId, product, mode, modeOptions, role, onClose, onSaved }: Props) {
+  const [activeMode, setActiveMode] = useState(mode);
   const presentations = product.presentations.filter((item) => item.status === 'active');
   const primary = presentations.find((item) => item.is_primary) ?? presentations[0];
   const [presentationId, setPresentationId] = useState(primary?.id ?? '');
   const [quantity, setQuantity] = useState('');
-  const [reason, setReason] = useState(MOVEMENT_LABELS[mode]);
+  const [reason, setReason] = useState(MOVEMENT_LABELS[activeMode]);
   const [notes, setNotes] = useState('');
   const [unitCost, setUnitCost] = useState('');
   const [totalCost, setTotalCost] = useState('');
@@ -55,10 +57,15 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
   const quantityNumber = Number(quantity || 0);
   const baseQuantity = presentation ? toBaseQuantity(quantityNumber, presentation.conversion_factor) : quantityNumber;
   const stockAfter = useMemo(() => {
-    if (mode === 'physical_count') return baseQuantity;
-    return NEGATIVE_MODES.includes(mode) ? product.stock - baseQuantity : product.stock + baseQuantity;
-  }, [baseQuantity, mode, product.stock]);
+    if (activeMode === 'physical_count') return baseQuantity;
+    return NEGATIVE_MODES.includes(activeMode) ? product.stock - baseQuantity : product.stock + baseQuantity;
+  }, [activeMode, baseQuantity, product.stock]);
   const canManage = canManageInventory(role);
+  const modeTitle = modeOptions?.some((option) => option.value === 'family_consumption')
+    ? 'Registrar consumo'
+    : modeOptions?.some((option) => option.value === 'damaged')
+      ? 'Registrar pérdida'
+      : MOVEMENT_LABELS[activeMode];
 
   if (!canManage) {
     return (
@@ -74,7 +81,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (quantityNumber < 0 || (mode !== 'physical_count' && quantityNumber <= 0)) {
+    if (quantityNumber < 0 || (activeMode !== 'physical_count' && quantityNumber <= 0)) {
       setError('Introduce una cantidad válida.');
       return;
     }
@@ -83,7 +90,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
       return;
     }
 
-    const priceUpdates = mode === 'stock_in'
+    const priceUpdates = activeMode === 'stock_in'
       ? presentations.flatMap((item) => {
           const next = priceInputs[item.id]?.trim();
           if (!next || item.sale_price === Number(next)) return [];
@@ -97,12 +104,12 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
         workspace_id: workspaceId,
         product_id: product.id,
         presentation_id: presentation?.id ?? null,
-        movement_type: mode,
+        movement_type: activeMode,
         quantity: quantityNumber,
-        expected_stock: mode === 'physical_count' ? product.stock : undefined,
+        expected_stock: activeMode === 'physical_count' ? product.stock : undefined,
         unit_cost: unitCost.trim() ? Number(unitCost) : undefined,
         total_cost: totalCost.trim() ? Number(totalCost) : undefined,
-        counted_unit_cost: mode === 'physical_count' && unitCost.trim() ? Number(unitCost) : undefined,
+        counted_unit_cost: activeMode === 'physical_count' && unitCost.trim() ? Number(unitCost) : undefined,
         use_last_cost: useLastCost,
         cost_justification: costJustification.trim() || undefined,
         reason: reason.trim(),
@@ -122,7 +129,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
       <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="movement-title">
         <header className="modal-header">
           <div>
-            <p className="eyebrow">{MOVEMENT_LABELS[mode]}</p>
+            <p className="eyebrow">{modeTitle}</p>
             <h2 id="movement-title">{product.name}</h2>
           </div>
           <button type="button" className="button button-ghost" onClick={onClose}>Cerrar</button>
@@ -131,22 +138,38 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
         {error ? <Alert tone="error">{error}</Alert> : null}
 
         <form onSubmit={submit} className="modal-form">
+          {modeOptions && modeOptions.length > 1 ? (
+            <Field label="Tipo de operación" htmlFor="movement-kind">
+              <select
+                id="movement-kind"
+                value={activeMode}
+                onChange={(event) => {
+                  const nextMode = event.target.value as MovementMode;
+                  setActiveMode(nextMode);
+                  setReason(MOVEMENT_LABELS[nextMode]);
+                }}
+              >
+                {modeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </Field>
+          ) : null}
           <div className="inventory-preview">
             <span>Existencias actuales: <strong>{formatQuantity(product.stock)}</strong></span>
             <span>Equivalente: <strong>{formatQuantity(baseQuantity)}</strong> {product.unit?.code ?? ''}</span>
             <span>Existencias resultantes: <strong>{formatQuantity(stockAfter)}</strong></span>
           </div>
 
-          <Field label="Presentación" htmlFor="movement-presentation">
-            <select id="movement-presentation" value={presentationId} onChange={(event) => setPresentationId(event.target.value)}>
-              <option value="">Unidad base ({product.unit?.name ?? 'base'})</option>
-              {presentations.map((item) => (
-                <option key={item.id} value={item.id}>{item.name} × {formatQuantity(item.conversion_factor)}</option>
-              ))}
-            </select>
-          </Field>
+          {presentations.length > 1 ? (
+            <Field label="Presentación" htmlFor="movement-presentation">
+              <select id="movement-presentation" value={presentationId} onChange={(event) => setPresentationId(event.target.value)}>
+                {presentations.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name} · {formatQuantity(item.conversion_factor)} {product.unit?.code ?? ''}</option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
 
-          <Field label={mode === 'physical_count' ? 'Cantidad contada' : 'Cantidad'} htmlFor="movement-quantity">
+          <Field label={activeMode === 'physical_count' ? 'Cantidad contada' : 'Cantidad'} htmlFor="movement-quantity">
             <input
               id="movement-quantity"
               type="number"
@@ -158,7 +181,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
             />
           </Field>
 
-          {mode === 'stock_in' ? (
+          {activeMode === 'stock_in' ? (
             <div className="form-grid">
               <Field label="Precio de compra por unidad base" htmlFor="movement-unit-cost">
                 <input id="movement-unit-cost" type="number" min="0" step="0.000001" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
@@ -173,13 +196,13 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
             </div>
           ) : null}
 
-          {mode === 'physical_count' && product.valuation?.average_cost == null ? (
+          {activeMode === 'physical_count' && product.valuation?.average_cost == null ? (
             <Field label="Precio de compra por unidad de lo encontrado" htmlFor="count-cost">
               <input id="count-cost" type="number" min="0" step="0.000001" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
             </Field>
           ) : null}
 
-          {Number(unitCost || totalCost || 0) === 0 && (mode === 'stock_in' || (mode === 'physical_count' && stockAfter > product.stock)) ? (
+          {Number(unitCost || totalCost || 0) === 0 && (activeMode === 'stock_in' || (activeMode === 'physical_count' && stockAfter > product.stock)) ? (
             <Field label="Justificación si el precio de compra es cero" htmlFor="cost-justification">
               <input id="cost-justification" value={costJustification} onChange={(event) => setCostJustification(event.target.value)} />
             </Field>
@@ -192,7 +215,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, role, onClo
             <textarea id="movement-notes" value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
           </Field>
 
-          {mode === 'stock_in' ? (
+          {activeMode === 'stock_in' ? (
             <section className="price-update-panel">
               <h3>Precios de venta</h3>
               <p className="muted">Solo se guardan cambios confirmados.</p>

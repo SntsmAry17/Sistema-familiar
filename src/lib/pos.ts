@@ -159,6 +159,16 @@ export function paymentSummary(total: number, payments: SalePaymentInput[]) {
   };
 }
 
+export function cashSuggestions(total: number): number[] {
+  const totalCents = Math.round(total * 100);
+  if (totalCents <= 0) return [];
+  const values = new Set<number>([Math.floor(totalCents / 100) + 1]);
+  for (const denomination of [5, 10, 20, 50, 100]) {
+    if (denomination * 100 >= totalCents) values.add(denomination);
+  }
+  return [...values].sort((a, b) => a - b).slice(0, 4);
+}
+
 export function validateCart(lines: PosCartLine[]): string | null {
   if (lines.length === 0) return 'Agrega al menos un producto al ticket.';
   for (const line of lines) {

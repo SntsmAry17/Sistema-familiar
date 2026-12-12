@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Loading } from '../../components/ui';
 import { formatMoney } from '../../lib/inventory';
 import { SALE_STATUS_LABELS } from '../../lib/pos';
@@ -83,7 +84,7 @@ export function SalesHistoryPage() {
             <div className="table-wrap"><table>
               <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Recibido</th><th>Cambio</th><th>Pendiente</th><th>Estado</th><th></th></tr></thead>
               <tbody>
-                {sales.map((sale) => <tr key={sale.id}><td>#{sale.sale_number}</td><td>{new Date(sale.completed_at).toLocaleString('es-SV')}</td><td>{sale.customer?.name ?? '—'}</td><td>{formatMoney(sale.total_amount)}</td><td>{formatMoney(sale.received_amount)}</td><td>{formatMoney(sale.change_amount)}</td><td>{formatMoney(sale.balance_due)}</td><td>{SALE_STATUS_LABELS[sale.status]}</td><td><Button variant="secondary" onClick={() => void openDetail(sale.id)}>Ticket</Button></td></tr>)}
+                {sales.map((sale) => <tr key={sale.id}><td>#{sale.sale_number}</td><td>{new Date(sale.completed_at).toLocaleString('es-SV')}</td><td>{sale.customer?.name ?? '—'}</td><td>{formatMoney(sale.total_amount)}</td><td>{formatMoney(sale.received_amount)}</td><td>{formatMoney(sale.change_amount)}</td><td>{formatMoney(sale.balance_due)}</td><td>{SALE_STATUS_LABELS[sale.status]}</td><td><span className="table-actions"><Button variant="secondary" onClick={() => void openDetail(sale.id)}>Ticket</Button><Link className="button button-secondary" to={`/app/tienda/devoluciones?venta=${sale.sale_number}`}>Registrar devolución</Link></span></td></tr>)}
                 {sales.length === 0 ? <tr><td colSpan={9}>No hay ventas registradas.</td></tr> : null}
               </tbody>
             </table></div>

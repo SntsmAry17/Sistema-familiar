@@ -18,6 +18,7 @@ import type {
   ProductPosTile,
   ProductRequest,
   ReturnSalePayload,
+  ReturnSaleResult,
   Sale,
   SaleDetail,
   SaleItem,
@@ -159,7 +160,7 @@ export async function saveCustomer(input: {
   phone?: string;
   notes?: string;
   status?: EntityStatus;
-}): Promise<void> {
+}): Promise<Customer> {
   const client = requireSupabase();
   const values = {
     name: input.name.trim(),
@@ -168,10 +169,11 @@ export async function saveCustomer(input: {
     status: input.status ?? 'active',
   };
   const query = input.id
-    ? client.from('customers').update(values).eq('workspace_id', input.workspace_id).eq('id', input.id)
-    : client.from('customers').insert({ ...values, workspace_id: input.workspace_id, created_by: await currentUserId() });
-  const { error } = await query;
+    ? client.from('customers').update(values).eq('workspace_id', input.workspace_id).eq('id', input.id).select().single()
+    : client.from('customers').insert({ ...values, workspace_id: input.workspace_id, created_by: await currentUserId() }).select().single();
+  const { data, error } = await query;
   throwIfError(error);
+  return data as Customer;
 }
 
 export async function fetchDebts(workspaceId: string, pendingOnly = false): Promise<CustomerDebt[]> {
@@ -321,7 +323,7 @@ export async function fetchSaleByNumber(workspaceId: string, saleNumber: number)
   return fetchSaleDetail(workspaceId, (data as { id: string }).id);
 }
 
-export async function processSaleReturn(payload: ReturnSalePayload): Promise<unknown> {
+export async function processSaleReturn(payload: ReturnSalePayload): Promise<ReturnSaleResult> {
   return rpc('process_sale_return', { p_payload: payload });
 }
 

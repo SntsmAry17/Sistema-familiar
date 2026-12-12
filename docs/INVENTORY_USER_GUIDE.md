@@ -13,7 +13,7 @@ Necesitas una cuenta autorizada para el espacio **Tienda**. Un cajero puede cons
 
 ## Crear unidades base
 
-En **Tienda → Categorías** también puedes crear una unidad, por ejemplo `arroba`, `caja` o `galón`. Indica si admite cantidades fraccionarias.
+En **Tienda → Categorías → Configuración avanzada de unidades** puedes crear una unidad, por ejemplo `arroba`, `caja` o `galón`. Indica si admite cantidades fraccionarias. Las unidades habituales se seleccionan automáticamente según el tipo de producto.
 
 ## Registrar un producto
 
@@ -22,7 +22,7 @@ En **Tienda → Categorías** también puedes crear una unidad, por ejemplo `arr
    - **Producto normal**: se vende por unidad, paquete o caja.
    - **Grano o producto a granel**: se controla en libras.
    - **Servicio digital**: no usa existencias físicas.
-3. Escribe nombre y categoría.
+3. Escribe nombre y categoría. Si la categoría no existe, usa **Nueva categoría** dentro del mismo formulario; se creará, seleccionará automáticamente y se rechazará un nombre duplicado.
 4. Para un producto normal, introduce precio de compra, precio de venta, existencias opcionales y código de barras opcional. La unidad, la presentación individual y el código interno se generan automáticamente.
 5. Para un grano, introduce peso del saco, precio de compra por saco, sacos disponibles y grano suelto. Revisa la tabla de presentaciones sugeridas y desactiva las que no uses.
 6. Para un servicio, introduce solamente el precio.
@@ -70,21 +70,17 @@ Esta operación no registra una compra ni descuenta dinero. La recepción comple
 
 ## Registrar consumos o pérdidas
 
-Desde el catálogo o el detalle del producto puedes registrar:
+Desde **Acciones** en el catálogo o desde el detalle puedes registrar:
 
-- Consumo familiar.
-- Consumo personal.
-- Consumo interno.
-- Dañado.
-- Vencido.
-- Pérdida o extravío.
+- **Registrar consumo**: consumo familiar o consumo personal.
+- **Registrar pérdida**: producto dañado, producto vencido o producto perdido.
 
-Selecciona la presentación, escribe cantidad, motivo y observaciones. El sistema muestra las existencias resultantes antes de confirmar.
+El modal usa la presentación principal por defecto y solo muestra el selector si hay más de una presentación. Escribe cantidad, motivo y observaciones; el sistema muestra las existencias resultantes antes de confirmar.
 
 ## Hacer un conteo físico
 
-1. Abre la acción **Conteo físico**.
-2. Selecciona la presentación o la unidad base.
+1. Abre la acción **Ajustar existencias**.
+2. Selecciona la presentación cuando el producto tenga más de una.
 3. Escribe la cantidad real encontrada.
 4. Confirma.
 

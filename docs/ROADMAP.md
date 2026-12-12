@@ -8,6 +8,7 @@
 | 3.2 | Punto de venta: carrito, cobros, recibos, búsqueda rápida, ventas simultáneas, inventario automático, devoluciones y cierre | Implementada; migración aplicada, pendiente escáner e impresora reales |
 | 3.3 | Rediseño integral de interfaz: layout persistente, sistema visual, panel comercial, POS reorganizado, tarjetas desde producto, caja simplificada y agenda | Implementada; pendiente aprobación visual y migración `display_name` |
 | 3.4 | Simplificación de experiencia: ficha unificada de producto, grano en una ficha, tarjetas agrupadas, accesos fijos y cobro progresivo | Implementada; pendiente aprobación visual y pruebas reales |
+| 3.5 | Usabilidad comercial: acciones agrupadas del catálogo, detalle resumido, categoría inline, ticket simplificado, cobro en efectivo y devolución integrada | Implementada; pendiente aprobación visual y pruebas reales |
 | 4 | Proveedores, compras, recepción individual/múltiple, reposiciones, pagos desde fondos y cuentas pendientes | Pendiente |
 | 5 | Contabilidad comercial y servicios digitales: ganancias, gastos, reinversión, flujo, retiros y recargas telefónicas | Pendiente |
 | 6 | Estadísticas comerciales: períodos, productos más vendidos, rentabilidad, transacciones y horarios | Pendiente |

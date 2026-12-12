@@ -78,8 +78,8 @@ export function CategoriesPage() {
       <header className="page-heading">
         <div>
           <p className="eyebrow">Configuración</p>
-          <h2>Categorías y unidades</h2>
-          <p className="muted">Las categorías desactivadas no se eliminan para conservar el historial.</p>
+          <h2>Categorías</h2>
+          <p className="muted">Organiza el catálogo. Las unidades se conservan en configuración avanzada.</p>
         </div>
       </header>
       {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para gestionar el catálogo.</Alert> : null}
@@ -114,25 +114,29 @@ export function CategoriesPage() {
           ) : null}
         </Card>
 
-        <Card>
-          <h3>Unidades base</h3>
-          <ul className="entity-list">
-            {units.map((unit) => (
-              <li key={unit.id}>
-                <div><strong>{unit.name}</strong><span>{unit.code}{unit.is_system ? ' · predefinida' : ''}</span></div>
-                <span className="badge">{unit.allows_fractional ? 'Fraccionable' : 'Entera'}</span>
-              </li>
-            ))}
-          </ul>
-          {canManage ? (
-            <form onSubmit={submitUnit} className="compact-form">
-              <Field label="Nombre" htmlFor="unit-name"><input id="unit-name" value={unitName} onChange={(event) => setUnitName(event.target.value)} required /></Field>
-              <Field label="Código" htmlFor="unit-code"><input id="unit-code" value={unitCode} onChange={(event) => setUnitCode(event.target.value)} required /></Field>
-              <label className="checkbox-field"><input type="checkbox" checked={unitFractional} onChange={(event) => setUnitFractional(event.target.checked)} /> Admite cantidades fraccionarias</label>
-              <Button type="submit" variant="secondary">Crear unidad</Button>
-            </form>
-          ) : null}
-        </Card>
+        <details className="filter-panel">
+          <summary>Configuración avanzada de unidades</summary>
+          <Card>
+            <h3>Unidades base</h3>
+            <p className="muted">Se usan automáticamente según el tipo de producto. Cambia esta configuración solo si conoces el impacto en el historial.</p>
+            <ul className="entity-list">
+              {units.map((unit) => (
+                <li key={unit.id}>
+                  <div><strong>{unit.name}</strong><span>{unit.code}{unit.is_system ? ' · predefinida' : ''}</span></div>
+                  <span className="badge">{unit.allows_fractional ? 'Fraccionable' : 'Entera'}</span>
+                </li>
+              ))}
+            </ul>
+            {canManage ? (
+              <form onSubmit={submitUnit} className="compact-form">
+                <Field label="Nombre" htmlFor="unit-name"><input id="unit-name" value={unitName} onChange={(event) => setUnitName(event.target.value)} required /></Field>
+                <Field label="Código" htmlFor="unit-code"><input id="unit-code" value={unitCode} onChange={(event) => setUnitCode(event.target.value)} required /></Field>
+                <label className="checkbox-field"><input type="checkbox" checked={unitFractional} onChange={(event) => setUnitFractional(event.target.checked)} /> Admite cantidades fraccionarias</label>
+                <Button type="submit" variant="secondary">Crear unidad</Button>
+              </form>
+            ) : null}
+          </Card>
+        </details>
       </div>
       </div>
     </StoreShell>

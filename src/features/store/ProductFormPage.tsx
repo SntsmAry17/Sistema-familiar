@@ -9,6 +9,7 @@ import {
   fetchProductDetail,
   fetchUnits,
   readableError,
+  saveCategory,
   saveProduct,
   type ProductDetail,
 } from '../../services/inventoryService';
@@ -109,6 +110,9 @@ export function ProductFormPage() {
   const [error, setError] = useState<string | null>(null);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [units, setUnits] = useState<InventoryUnit[]>([]);
+  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
@@ -285,6 +289,28 @@ export function ProductFormPage() {
     setPresentations((current) => current.map((item) => item.name === 'Saco completo' ? { ...item, contains: value } : item));
   };
 
+  const createCategory = async () => {
+    const categoryName = newCategoryName.trim();
+    if (!categoryName) return;
+    if (categories.some((category) => category.name.trim().toLowerCase() === categoryName.toLowerCase())) {
+      setError('Ya existe una categoría con ese nombre.');
+      return;
+    }
+    setCreatingCategory(true);
+    setError(null);
+    try {
+      const category = await saveCategory({ workspace_id: workspace.id, name: categoryName, status: 'active' });
+      setCategories((current) => [...current, category].sort((a, b) => a.name.localeCompare(b.name, 'es')));
+      setCategoryId(category.id);
+      setNewCategoryName('');
+      setCategoryFormOpen(false);
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
+
   const buildPresentations = (): PresentationInput[] => {
     if (kind === 'service') {
       return [{
@@ -349,7 +375,7 @@ export function ProductFormPage() {
       return;
     }
     if (kind !== 'service' && !unitId) {
-      setError('No se encontró una unidad de inventario. Revisa Categorías y unidades.');
+      setError('No se encontró una unidad de inventario. Revisa Categorías → configuración avanzada.');
       return;
     }
     if (kind === 'normal' && salePrice.trim() === '') {
@@ -534,7 +560,16 @@ export function ProductFormPage() {
               <h3>Datos principales</h3>
               <div className="form-grid">
                 <Field label={kind === 'service' ? 'Nombre del servicio' : 'Nombre del producto'} htmlFor="product-name"><input id="product-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
-                <Field label="Categoría" htmlFor="product-category"><select id="product-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+                <div className="category-picker">
+                  <Field label="Categoría" htmlFor="product-category"><select id="product-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+                  <Button type="button" variant="secondary" onClick={() => setCategoryFormOpen((value) => !value)}>Nueva categoría</Button>
+                  {categoryFormOpen ? (
+                    <div className="inline-category-form">
+                      <input aria-label="Nombre de la nueva categoría" value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void createCategory(); } }} placeholder="Nombre de la categoría" />
+                      <Button type="button" loading={creatingCategory} onClick={() => void createCategory()}>Guardar categoría</Button>
+                    </div>
+                  ) : null}
+                </div>
                 {kind === 'normal' ? (
                   <>
                     <Field label="Precio de compra por unidad" htmlFor="purchase-price"><input id="purchase-price" type="number" min="0" step="0.000001" value={purchasePrice} onChange={(event) => setPurchasePrice(event.target.value)} /></Field>

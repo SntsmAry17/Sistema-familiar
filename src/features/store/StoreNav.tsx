@@ -55,7 +55,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { to: '/app/tienda/catalogo', label: 'Catálogo', icon: Tags },
       { to: '/app/tienda/existencias', label: 'Agregar existencias', icon: PackagePlus, manageOnly: true },
-      { to: '/app/tienda/categorias', label: 'Categorías y unidades', icon: ListTodo, manageOnly: true },
+      { to: '/app/tienda/categorias', label: 'Categorías', icon: ListTodo, manageOnly: true },
       { to: '/app/tienda/historial', label: 'Historial', icon: History },
     ],
   },

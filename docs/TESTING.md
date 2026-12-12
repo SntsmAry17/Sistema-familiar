@@ -15,7 +15,7 @@ npm run preview
 | Verificación | Resultado |
 |---|---|
 | `npm run typecheck` | Correcto |
-| `npm run test:run` | 34 pruebas aprobadas en 7 archivos |
+| `npm run test:run` | 35 pruebas aprobadas en 7 archivos |
 | `npm run build` | Correcto con Vite 6.4.6 |
 | `npm audit` | 0 vulnerabilidades reportadas |
 | Pruebas RLS/integridad reales | Pendientes; falta aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase real |
@@ -69,6 +69,7 @@ npm run preview
 - Validación de stock mediante factor de conversión.
 - Redondeo por línea igual que `complete_sale`.
 - Cálculo de total, recibido, cambio y saldo pendiente.
+- Sugerencias de efectivo con entero superior y denominaciones sencillas.
 - Construcción de carga idempotente.
 - Detección de secuencias rápidas del escáner.
 - Rechazo de escritura lenta como si fuera escáner.

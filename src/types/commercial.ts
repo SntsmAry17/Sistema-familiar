@@ -279,6 +279,14 @@ export interface ReturnSalePayload {
   idempotency_key: string;
 }
 
+export interface ReturnSaleResult {
+  return_id: string;
+  sale_id: string;
+  total_return_amount: number;
+  cash_refund_amount: number;
+  credit_reduction_amount: number;
+}
+
 export interface OperationStatusResult {
   status: 'missing' | 'processing' | 'completed';
   response?: CompleteSaleResult;
