@@ -9,6 +9,7 @@ create table public.recharge_companies (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (workspace_id, id),
   unique (workspace_id, product_id),
   foreign key (workspace_id, product_id)
     references public.products(workspace_id, id) on delete cascade,
@@ -27,6 +28,7 @@ create table public.recharge_denominations (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (workspace_id, id),
   foreign key (workspace_id, recharge_company_id)
     references public.recharge_companies(workspace_id, id) on delete cascade
 );
@@ -44,6 +46,7 @@ create table public.recharge_packages (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (workspace_id, id),
   foreign key (workspace_id, recharge_company_id)
     references public.recharge_companies(workspace_id, id) on delete cascade
 );
@@ -202,6 +205,9 @@ begin
   if btrim(coalesce(p_payload ->> 'name', '')) = '' then
     raise exception 'Introduce el nombre de la compañía.';
   end if;
+  if nullif(btrim(coalesce(p_payload ->> 'category_id', '')), '') is null then
+    raise exception 'Selecciona una categoría para la compañía.';
+  end if;
 
   if coalesce(jsonb_typeof(p_payload -> 'denominations'), '') <> 'array'
      or coalesce(jsonb_typeof(p_payload -> 'packages'), '') <> 'array' then
@@ -292,7 +298,25 @@ begin
       raise exception 'El precio de venta del saldo no puede ser negativo.';
     end if;
 
-    v_item_id := coalesce((v_item ->> 'id')::uuid, gen_random_uuid());
+    if v_item ->> 'id' is not null then
+      begin
+        v_item_id := (v_item ->> 'id')::uuid;
+      exception when invalid_text_representation then
+        raise exception 'Identificador de opción de saldo no válido.';
+      end;
+      if not exists (
+        select 1
+        from public.recharge_denominations rd
+        where rd.workspace_id = v_workspace_id
+          and rd.recharge_company_id = v_company_id
+          and rd.id = v_item_id
+      ) then
+        raise exception 'Una opción de saldo no pertenece a esta compañía.';
+      end if;
+    else
+      v_item_id := gen_random_uuid();
+    end if;
+
     insert into public.recharge_denominations (
       id,
       workspace_id,
@@ -339,7 +363,25 @@ begin
       raise exception 'El precio de venta del paquete no puede ser negativo.';
     end if;
 
-    v_item_id := coalesce((v_item ->> 'id')::uuid, gen_random_uuid());
+    if v_item ->> 'id' is not null then
+      begin
+        v_item_id := (v_item ->> 'id')::uuid;
+      exception when invalid_text_representation then
+        raise exception 'Identificador de paquete no válido.';
+      end;
+      if not exists (
+        select 1
+        from public.recharge_packages rp
+        where rp.workspace_id = v_workspace_id
+          and rp.recharge_company_id = v_company_id
+          and rp.id = v_item_id
+      ) then
+        raise exception 'Un paquete no pertenece a esta compañía.';
+      end if;
+    else
+      v_item_id := gen_random_uuid();
+    end if;
+
     insert into public.recharge_packages (
       id,
       workspace_id,
