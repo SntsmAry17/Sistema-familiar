@@ -4,13 +4,20 @@ import { readableError } from './inventoryService';
 import type {
   CashAccount,
   CashAccountType,
+  CashDayState,
   CashFundAllocation,
   CashMovement,
   CashOpeningEntry,
   CashOperator,
+  CashOutflowKind,
   CashRegisterOverview,
   CashSession,
   CashSessionWithAccount,
+  CloseCashDayResult,
+  OpenCashDayResult,
+  OpenQuickDayResult,
+  OpenVirtualShiftResult,
+  VirtualShiftSummary,
   CompleteSalePayload,
   CompleteSaleResult,
   Customer,
@@ -145,6 +152,70 @@ export async function fetchCashRegisters(workspaceId: string): Promise<CashRegis
 
 export async function fetchCashOperators(workspaceId: string): Promise<CashOperator[]> {
   return rpc<CashOperator[]>('list_cash_operators', { p_workspace_id: workspaceId });
+}
+
+export async function fetchCashDayState(workspaceId: string): Promise<CashDayState> {
+  return rpc<CashDayState>('get_cash_day_state', { p_workspace_id: workspaceId });
+}
+
+export async function openCashDay(payload: {
+  workspace_id: string;
+  counted_amount: number;
+  cash_entries?: CashOpeningEntry[];
+  fund_allocations?: CashFundAllocation[];
+  notes?: string;
+  idempotency_key: string;
+}): Promise<OpenCashDayResult> {
+  return rpc('open_cash_day', { p_payload: payload });
+}
+
+export async function openVirtualShift(payload: {
+  workspace_id: string;
+  cash_account_id: string;
+  notes?: string;
+  idempotency_key: string;
+}): Promise<OpenVirtualShiftResult> {
+  return rpc('open_virtual_shift', { p_payload: payload });
+}
+
+export async function closeVirtualShift(payload: {
+  workspace_id: string;
+  cash_session_id: string;
+  notes?: string;
+  idempotency_key: string;
+}): Promise<VirtualShiftSummary> {
+  return rpc('close_virtual_shift', { p_payload: payload });
+}
+
+export async function closeCashDay(payload: {
+  workspace_id: string;
+  counted_amount: number;
+  notes?: string;
+  idempotency_key: string;
+}): Promise<CloseCashDayResult> {
+  return rpc('close_cash_day', { p_payload: payload });
+}
+
+export async function openQuickDay(payload: {
+  workspace_id: string;
+  cash_account_id: string;
+  counted_amount: number;
+  notes?: string;
+  idempotency_key: string;
+}): Promise<OpenQuickDayResult> {
+  return rpc('open_quick_day', { p_payload: payload });
+}
+
+export async function registerCashOutflow(payload: {
+  workspace_id: string;
+  outflow_kind: CashOutflowKind;
+  amount: number;
+  beneficiary?: string;
+  description?: string;
+  cash_session_id?: string | null;
+  idempotency_key: string;
+}): Promise<{ cash_movement_id: string }> {
+  return rpc('register_cash_outflow', { p_payload: payload });
 }
 
 export async function openCashRegister(payload: {

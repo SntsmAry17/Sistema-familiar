@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   fetchCashAccounts,
+  fetchCashDayState,
   fetchCashRegisters,
   fetchCashSessions,
 } from '../../services/commercialService';
@@ -16,6 +17,7 @@ import { readableError } from '../../services/inventoryService';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type {
   CashAccount,
+  CashDayState,
   CashRegisterOverview,
   CashSessionWithAccount,
   Workspace,
@@ -31,6 +33,9 @@ interface StoreCashContextValue {
   sessions: CashSessionWithAccount[];
   ownSessions: CashSessionWithAccount[];
   activeSession: CashSessionWithAccount | null;
+  dayState: CashDayState | null;
+  dayOpen: boolean;
+  sharedAccount: CashAccount | null;
   loading: boolean;
   error: string | null;
   selectSession: (sessionId: string) => void;
@@ -60,6 +65,7 @@ export function StoreCashProvider({
   const [accounts, setAccounts] = useState<CashAccount[]>([]);
   const [registers, setRegisters] = useState<CashRegisterOverview[]>([]);
   const [sessions, setSessions] = useState<CashSessionWithAccount[]>([]);
+  const [dayState, setDayState] = useState<CashDayState | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,19 +75,22 @@ export function StoreCashProvider({
       setAccounts([]);
       setRegisters([]);
       setSessions([]);
+      setDayState(null);
       setLoading(false);
       return;
     }
     setError(null);
     try {
-      const [accountRows, registerRows, sessionRows] = await Promise.all([
+      const [accountRows, registerRows, sessionRows, state] = await Promise.all([
         fetchCashAccounts(workspace.id),
         fetchCashRegisters(workspace.id),
         fetchCashSessions(workspace.id, true),
+        fetchCashDayState(workspace.id).catch(() => null),
       ]);
       setAccounts(accountRows);
       setRegisters(registerRows);
       setSessions(sessionRows);
+      setDayState(state);
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -113,6 +122,12 @@ export function StoreCashProvider({
     return ownSessions.find((session) => session.id === selectedSessionId) ?? ownSessions[0] ?? null;
   }, [ownSessions, selectedSessionId]);
 
+  const sharedAccount = useMemo(
+    () => accounts.find((account) => account.is_shared_cash) ?? null,
+    [accounts],
+  );
+  const dayOpen = dayState?.day != null;
+
   const selectSession = useCallback((sessionId: string) => {
     setSelectedSessionId(sessionId);
     if (user?.id) {
@@ -132,6 +147,9 @@ export function StoreCashProvider({
     sessions,
     ownSessions,
     activeSession,
+    dayState,
+    dayOpen,
+    sharedAccount,
     loading,
     error,
     selectSession,
@@ -145,6 +163,9 @@ export function StoreCashProvider({
     sessions,
     ownSessions,
     activeSession,
+    dayState,
+    dayOpen,
+    sharedAccount,
     loading,
     error,
     selectSession,
@@ -169,6 +190,9 @@ export function useStoreCash(): StoreCashContextValue {
       sessions: [],
       ownSessions: [],
       activeSession: null,
+      dayState: null,
+      dayOpen: false,
+      sharedAccount: null,
       loading: false,
       error: null,
       selectSession: () => undefined,

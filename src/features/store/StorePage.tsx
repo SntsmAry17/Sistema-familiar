@@ -70,7 +70,7 @@ export function StorePage() {
   }, [workspace.id]);
 
   const todaySales = data?.sales.reduce((sum, sale) => sum + sale.total_amount, 0) ?? 0;
-  const expectedCash = cash.registers.reduce((sum, register) => sum + (register.expected_amount ?? register.current_balance), 0);
+  const physicalCash = cash.dayState?.physical ?? cash.sharedAccount?.current_balance ?? 0;
   const distributorFund = cash.accounts
     .filter((account) => account.account_type === 'distributor_fund')
     .reduce((sum, account) => sum + account.current_balance, 0);
@@ -118,7 +118,7 @@ export function StorePage() {
           <>
             <section className="dashboard-metrics" aria-label="Resumen de la jornada">
               <Card className="metric-card"><strong>{formatMoney(todaySales)}</strong><small>Ventas de hoy · {data?.sales.length ?? 0} transacciones</small></Card>
-              <Card className="metric-card"><strong>{formatMoney(expectedCash)}</strong><small>Efectivo esperado en caja</small></Card>
+              <Card className="metric-card"><strong>{formatMoney(physicalCash)}</strong><small>Efectivo físico total{cash.dayOpen ? ' · jornada abierta' : ' · jornada cerrada'}</small></Card>
               <Card className="metric-card"><strong>{formatMoney(distributorFund)}</strong><small>Fondo de distribuidores</small></Card>
               <Card className="metric-card"><strong>{formatMoney(receivables)}</strong><small>Cuentas por cobrar</small></Card>
             </section>
@@ -147,7 +147,7 @@ export function StorePage() {
                             <>
                               <div><dt>Operador</dt><dd>{register.operator_name ?? 'Sin asignar'}</dd></div>
                               <div><dt>Turno abierto</dt><dd>{fmtDateTime(register.opened_at)}</dd></div>
-                              <div><dt>Efectivo esperado</dt><dd>{formatMoney(register.expected_amount ?? register.current_balance)}</dd></div>
+                              <div><dt>Neto del turno</dt><dd>{formatMoney(register.expected_amount)}</dd></div>
                             </>
                           ) : (
                             <div><dt>Último cierre</dt><dd>{register.last_closed_at ? `${fmtDateTime(register.last_closed_at)} · diferencia ${formatMoney(register.last_difference_amount)}` : 'Sin cierres'}</dd></div>
@@ -159,11 +159,11 @@ export function StorePage() {
                           </p>
                         ) : null}
                         <div className="cash-register-actions">
-                          {state === 'closed' ? <Link className="button button-primary button-small" to="/app/tienda/caja">Abrir caja</Link> : null}
+                          {state === 'closed' ? <Link className="button button-primary button-small" to="/app/tienda/caja">Abrir turno</Link> : null}
                           {state === 'mine' ? (
                             <>
                               <Link className="button button-primary button-small" to="/app/tienda/venta">Continuar vendiendo</Link>
-                              <Link className="button button-secondary button-small" to="/app/tienda/caja">Cerrar caja</Link>
+                              <Link className="button button-secondary button-small" to="/app/tienda/caja">Cerrar turno</Link>
                             </>
                           ) : null}
                           {state === 'released' ? <Link className="button button-secondary button-small" to="/app/tienda/caja">Tomar control</Link> : null}

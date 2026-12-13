@@ -72,6 +72,13 @@ export const CASH_ACCOUNT_LABELS = {
   other: 'Otra cuenta',
 } as const;
 
+export const CASH_OUTFLOW_LABELS = {
+  business_expense: 'Gasto del negocio',
+  family_expense: 'Gasto familiar',
+  personal_expense: 'Gasto personal',
+  other_withdrawal: 'Otro retiro',
+} as const;
+
 export const CASH_MOVEMENT_LABELS = {
   manual_in: 'Entrada manual',
   manual_out: 'Salida manual',

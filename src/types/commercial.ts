@@ -3,6 +3,7 @@ import type { CatalogProduct, ProductPresentation } from './inventory';
 
 export type CashAccountType = 'sales_drawer' | 'distributor_fund' | 'reserve' | 'bank' | 'other';
 export type CashSessionStatus = 'open' | 'closed';
+export type CashOutflowKind = 'business_expense' | 'family_expense' | 'personal_expense' | 'other_withdrawal';
 export type CashMovementType =
   | 'manual_in'
   | 'manual_out'
@@ -25,6 +26,7 @@ export interface CashAccount {
   account_type: CashAccountType;
   current_balance: number;
   allow_negative: boolean;
+  is_shared_cash: boolean;
   status: EntityStatus;
   created_by: string;
   created_at: string;
@@ -35,6 +37,7 @@ export interface CashSession {
   id: string;
   workspace_id: string;
   cash_account_id: string;
+  cash_day_id: string | null;
   opening_amount: number;
   expected_amount: number | null;
   counted_amount: number | null;
@@ -101,11 +104,76 @@ export interface OpenCashRegisterResult {
   reconciliation_amount: number;
 }
 
+export interface CashDayInfo {
+  id: string;
+  opened_at: string;
+  opening_expected: number;
+  opening_counted: number;
+  opening_difference: number;
+  is_quick: boolean;
+}
+
+export interface CashDayClosedInfo {
+  id: string;
+  closed_at: string;
+  closing_expected: number;
+  closing_counted: number;
+  closing_difference: number;
+}
+
+export interface CashDayState {
+  shared_account_id: string | null;
+  available: number;
+  reserved: number;
+  physical: number;
+  day: CashDayInfo | null;
+  last_closed_day: CashDayClosedInfo | null;
+  post_close_movements: number | null;
+  expected_physical: number;
+}
+
+export interface OpenCashDayResult {
+  cash_day_id: string;
+  expected_amount: number;
+  counted_amount: number;
+  difference_amount: number;
+}
+
+export interface OpenVirtualShiftResult {
+  cash_session_id: string;
+  cash_day_id: string;
+}
+
+export interface OpenQuickDayResult extends OpenCashDayResult, OpenVirtualShiftResult {}
+
+export interface VirtualShiftSummary {
+  cash_session_id: string;
+  sale_payments: number;
+  debt_collections: number;
+  sale_refunds: number;
+  manual_in: number;
+  manual_out: number;
+  transfers_in: number;
+  transfers_out: number;
+  net: number;
+  transaction_count: number;
+}
+
+export interface CloseCashDayResult {
+  cash_day_id: string;
+  expected_amount: number;
+  counted_amount: number;
+  difference_amount: number;
+}
+
 export interface CashMovement {
   id: string;
   workspace_id: string;
   cash_account_id: string;
   cash_session_id: string | null;
+  cash_day_id: string | null;
+  register_account_id: string | null;
+  outflow_kind: CashOutflowKind | null;
   movement_type: CashMovementType;
   amount: number;
   related_account_id: string | null;

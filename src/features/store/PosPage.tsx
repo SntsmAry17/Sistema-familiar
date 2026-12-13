@@ -30,7 +30,9 @@ import {
   fetchSaleDetail,
   fetchTileSaleFrequencies,
   fetchRechargeCompanies,
-  openCashSession,
+  openCashDay,
+  openQuickDay,
+  openVirtualShift,
   savePosTile,
 } from '../../services/commercialService';
 import {
@@ -128,7 +130,7 @@ export function PosPage() {
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingSale, setPendingSale] = useState<{ key: string; fingerprint: string } | null>(null);
   const [openAccountId, setOpenAccountId] = useState('');
-  const [openingAmount, setOpeningAmount] = useState('0');
+  const [openingCounted, setOpeningCounted] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchTimerRef = useRef<number | null>(null);
 
@@ -292,20 +294,52 @@ export function PosPage() {
   const openSession = async (event: FormEvent) => {
     event.preventDefault();
     if (!openAccountId) {
-      setError('Primero crea una cuenta de caja desde Caja y fondos.');
+      setError('Primero crea una caja virtual desde Caja y fondos.');
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
-      const result = await openCashSession({
+      if (!cash.dayOpen) {
+        await openCashDay({
+          workspace_id: workspace.id,
+          counted_amount: Number(openingCounted || 0),
+          idempotency_key: newIdempotencyKey(),
+        });
+      }
+      const result = await openVirtualShift({
         workspace_id: workspace.id,
         cash_account_id: openAccountId,
-        opening_amount: Number(openingAmount || 0),
         idempotency_key: newIdempotencyKey(),
       });
       cash.selectSession(result.cash_session_id);
-      setNotice('Caja abierta correctamente.');
+      setOpeningCounted('');
+      setNotice(cash.dayOpen ? 'Turno abierto correctamente.' : 'Jornada y turno abiertos correctamente.');
+      await cash.refresh();
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openQuickSale = async () => {
+    if (!openAccountId) {
+      setError('Selecciona una caja virtual para la venta rápida.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await openQuickDay({
+        workspace_id: workspace.id,
+        cash_account_id: openAccountId,
+        counted_amount: Number(openingCounted || 0),
+        idempotency_key: newIdempotencyKey(),
+      });
+      cash.selectSession(result.cash_session_id);
+      setOpeningCounted('');
+      setNotice('Jornada adicional abierta: ya puedes vender.');
       await cash.refresh();
     } catch (err) {
       setError(readableError(err));
@@ -622,18 +656,34 @@ export function PosPage() {
 
         {!pageLoading && cash.registers.length > 0 && sessions.length === 0 ? (
           <Card>
-            <h3>Abrir caja</h3>
-            {availableRegisters.length === 0 ? <p className="muted">No hay cajas libres en este momento.</p> : null}
+            <h3>{cash.dayOpen ? 'Abrir turno' : 'Abrir la jornada'}</h3>
+            {availableRegisters.length === 0 ? <p className="muted">No hay cajas virtuales libres en este momento.</p> : null}
+            {!cash.dayOpen ? (
+              <p className="muted">
+                {cash.dayState?.last_closed_day
+                  ? `La jornada anterior cerró con ${formatMoney(cash.dayState.last_closed_day.closing_counted)}. Confirma el efectivo físico total para continuar.`
+                  : 'Cuenta el efectivo físico total de la tienda una sola vez al abrir el día.'}
+              </p>
+            ) : null}
             <form onSubmit={openSession} className="form-grid">
-              <Field label="Cuenta" htmlFor="open-account">
+              <Field label="Caja virtual" htmlFor="open-account">
                 <select id="open-account" value={openAccountId} onChange={(event) => setOpenAccountId(event.target.value)} required>
                   {availableRegisters.map((register) => <option key={register.cash_account_id} value={register.cash_account_id}>{register.name}</option>)}
                 </select>
               </Field>
-              <Field label="Efectivo contado" htmlFor="opening-amount">
-                <input id="opening-amount" type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required />
-              </Field>
-              <Button type="submit" loading={submitting} disabled={availableRegisters.length === 0}>Abrir caja</Button>
+              {!cash.dayOpen ? (
+                <Field label="Efectivo físico contado" htmlFor="opening-counted">
+                  <input id="opening-counted" type="number" min="0" step="0.01" value={openingCounted} onChange={(event) => setOpeningCounted(event.target.value)} required />
+                </Field>
+              ) : null}
+              <div className="cash-actions">
+                <Button type="submit" loading={submitting} disabled={availableRegisters.length === 0}>{cash.dayOpen ? 'Abrir turno' : 'Abrir jornada y turno'}</Button>
+                {!cash.dayOpen && cash.dayState?.last_closed_day ? (
+                  <Button type="button" variant="secondary" loading={submitting} disabled={availableRegisters.length === 0} onClick={() => void openQuickSale()}>
+                    Venta rápida post-cierre
+                  </Button>
+                ) : null}
+              </div>
             </form>
           </Card>
         ) : null}
