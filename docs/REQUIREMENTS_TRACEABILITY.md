@@ -1,0 +1,97 @@
+# Matriz de trazabilidad de requisitos
+
+Auditoría transversal del plan maestro contra el código real de `feature/phase-03-pos`.
+
+Estados: **OK** = implementado y verificado en PostgreSQL real / tests · **PARCIAL** = implementado con alcance menor · **SOLO-UI** = interfaz sin operación real · **PENDIENTE** = no implementado · **PEND-SUPABASE** = implementado, pendiente de aplicar la migración en el proyecto real.
+
+Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena completa de migraciones.
+
+## Fase 3.6 — Sistema comercial (§6–§23)
+
+| Req | Implementación | Función/componente | Pruebas realizadas | Estado |
+|---|---|---|---|---|
+| §6 Saldo permanente | `cash_accounts.is_shared_cash` + `current_balance` persisten entre jornadas | `ensure_shared_cash_account`, `get_cash_day_state` | PG real: cierre $130 → salida $50 → esperado $80 | OK |
+| §7 Apertura con saldo real | Conteo único, esperado automático, diferencia, entradas, apartados | `open_cash_day`, `CashPage` | PG real | OK |
+| §8 Movimientos fuera de jornada | Salidas/entradas/transferencias sin turno abierto | `register_cash_outflow`, `record_cash_movement` | PG real (afecta esperado siguiente) | OK |
+| §9 Una caja física + virtuales | Cajas `sales_drawer` son virtuales (saldo 0, atribución por `register_account_id`) | `add_cash_movement` | PG real: dos turnos, compartido único | OK |
+| §10 Turnos virtuales | Apertura sin conteo; cierre solo con resumen | `open_virtual_shift`, `close_virtual_shift` | PG real | OK |
+| §11 Cierre general | Arqueo compartido, fotografía histórica en `cash_days`, bloqueo con turnos abiertos | `close_cash_day` | PG real (bloqueo verificado) | OK |
+| §12 Venta rápida | Jornada+turno en un paso, esperado = último cierre | `open_quick_day`, POS | PG real | OK |
+| §13 Entradas/retiros/gastos | Tipos de salida con motivo opcional | `register_cash_outflow`, `CashPage` | PG real | OK |
+| §14 Fondos | Cuentas fondo físicas aparte; reservas al abrir jornada | `open_cash_day` (apartados), `CashPage` | PG real ($20 a fondo) | OK |
+| §15 Granos suelto/cerrado | `open_quantity` + `is_closed_package`, apertura = traslado interno | `open_product_package`, wrappers de `complete_sale`/`process_sale_return` | PG real escenario §124 completo (500→487.5→387.5→287.5) | OK |
+| §16 Costes | `inventory_cost_status` corregido; coste histórico por venta | `product_valuations`, `sale_items` | Migraciones verificadas | OK (costes pendientes se marcan) |
+| §17–18 Recargas: consumo por paquete | `recharge_packages.ebalance_amount` configurable; denominaciones consumen `amount_delivered` | `save_recharge_company`, `complete_sale` | PG real §125 exacto: $110→$100.50 | OK |
+| §19 Fondos electrónicos compartidos | Un saldo por compañía; **sin** fondo compartido entre compañías ni multi-proveedor | `recharge_ebalances` | — | PARCIAL |
+| §20 Confirmación de prestación | `recharge_operations` pending/confirmed/failed/reverted; confirmación manual en modal | `set_recharge_operation_status`, `PosPage` | PG real (pending→confirmed) | OK (reversión no repone saldo, por diseño §21) |
+| §21 Devoluciones de recarga | Reembolso de dinero sin reposición automática de saldo | `process_sale_return` | PG real: reembolso $10, saldo intacto | OK |
+| §22 POS | Conservado; opciones de recarga vendibles con precio bloqueado | `PosPage` | typecheck/tests/build | OK |
+| §23 Fiados/abonos | Venta fiada, pago parcial, abonos, devoluciones | `complete_sale`, `collect_customer_debt` | PG real + tests | OK · asignación por producto: PENDIENTE |
+
+## Invariantes globales verificadas
+
+| Invariante | Evidencia | Estado |
+|---|---|---|
+| El dinero no aparece/desaparece sin movimiento | Todo saldo cambia solo vía `cash_movements`/`add_cash_movement`; aperturas/cierres son conciliaciones | OK |
+| Cajas virtuales no duplican efectivo | `sales_drawer` quedan en 0; redirección al compartido | PG real OK |
+| Venta no se duplica por reintento | `claim_inventory_operation` + huella de payload: misma clave → misma venta; clave con payload distinto → rechazo | PG real OK |
+| Saldo electrónico no se consume dos veces | Único punto de consumo en `complete_sale` con `for update` en `ensure_recharge_ebalance` | OK |
+| Jornadas cerradas conservan historial | `cash_days` inmutable tras cierre; `last_closed_day` visible | PG real OK |
+| Operaciones fallidas sin efectos parciales | RPCs transaccionales (excepción → rollback completo) | OK |
+| Inventario sin operación no cambia | Toda mutación vía `record_inventory_movement`/venta/devolución/apertura de saco | OK |
+| Fondos reservados no duplican | Fondos = cuentas físicas separadas, no reserva contable sobre el mismo dinero | OK |
+| RLS/aislamiento por hogar | Políticas `has_workspace_access`/`has_store_*` en todas las tablas nuevas | OK (pendiente prueba autenticada con usuario real) |
+
+## Incidencias encontradas en la auditoría (resueltas)
+
+| Severidad | Incidencia | Resolución |
+|---|---|---|
+| ALTA | Wrapper de grano descontaba `open_quantity` también en ventas de servicios digitales (habría roto toda venta de recarga) | Corregido en `20261219`: `item_type <> 'digital_service'` |
+| ALTA | Typecheck de HEAD fallaba por caché de `tsc -b` (fixtures sin campos nuevos de Bloque F) | Fixtures + `open_stock` corregidos; typecheck limpio real |
+| MEDIA | `save_recharge_company` no persistía `presentation_id`/`ebalance_amount` en paquetes nuevos | Wrapper los sincroniza por id o nombre+precio |
+| MEDIA | Devoluciones de recarga no documentan que el saldo queda consumido | Documentado; reposición manual vía ajuste auditado |
+
+## Requisitos pendientes o parciales (relación exacta)
+
+| Req | Alcance | Estado |
+|---|---|---|
+| §18–19 | Fondo electrónico compartido entre compañías / multi-proveedor, comisiones | PENDIENTE |
+| §20–21 | Integración automática con operadora (hoy: confirmación manual) | PENDIENTE (bloqueado por API externa) |
+| §23 | Asignación de abonos a líneas concretas de la venta | PENDIENTE |
+| §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PENDIENTE (AgendaPage es informativa) |
+| §39–48 | Fase 5 Contabilidad y control financiero | PENDIENTE |
+| §49–57 | Fase 6 Estadísticas y exportaciones | PENDIENTE |
+| §58–68 | Fase 7 Espacio Familia | PENDIENTE (`FamilyPage` placeholder) |
+| §69–77 | Fase 8 Espacio Personal | PENDIENTE (`PersonalPage` placeholder) |
+| §78–87 | Fase 9 Transferencias entre espacios | PENDIENTE (salidas clasificadas `family_expense`/`personal_expense` existen, sin espacio receptor) |
+| §88–94 | Fase 10 Simulaciones | PENDIENTE |
+| §95–102 | Fase 11 Respaldos/archivado/adjuntos | PENDIENTE (doc de estrategia existe) |
+| §103–113 | Fase 12 Configuración central, navegación final, preferencias | PARCIAL (configuración dispersa; navegación actual válida) |
+| §114–120 | RLS/RPC/concurrencia/idempotencia/errores | OK en lo implementado; re-verificar al agregar módulos |
+| §122–128 | Pruebas integradas específicas | Efectivo OK, granos OK, recargas OK, fiado parcial (devolución tras pago parcial: no ejecutada en PG) |
+| §129 | `npm run typecheck/test/build` | OK (35 tests) |
+| §131 | Verificación visual de pantallas | PENDIENTE (sin acceso a app desplegada) |
+| §141–146 | Configuración inicial, deudas históricas, importación CSV, precios masivos, duplicados | PENDIENTE |
+| §147–152 | Solicitudes de clientes (existe `product_requests` + agenda básica), conteo físico, correcciones, historial de actividad, resúmenes | PARCIAL (solicitudes existen; resto pendiente) |
+| §153–157 | Atajos, preferencias visuales, estados de carga, aviso de cambios sin guardar | PARCIAL (estados de carga OK; resto pendiente) |
+| §158–165 | Pérdida de conexión (idempotencia + "Comprobar venta" OK), despliegue, PWA | PARCIAL — despliegue PENDIENTE |
+| §166–170 | Costes, estimación, diagnóstico, mantenimiento | PARCIAL (docs existen; panel de diagnóstico pendiente) |
+| §171–177 | Separación pruebas/producción, checklist, jornada completa, seguridad multiusuario, documentación producción | PARCIAL — `docs/` actualizados; pruebas autenticadas pendientes |
+| §182–193 | Entorno de pruebas aislado + reinicio seguro | PENDIENTE (alto costo; no iniciado) |
+| §194–232 | Arquitectura de navegación final, acciones contextuales, sincronización entre dispositivos | PARCIAL (estructura actual coherente; refinamientos pendientes) |
+
+## Pruebas que el propietario debe ejecutar en Supabase real
+
+1. Aplicar en orden: `20261215000000_mandatory_pos_tiles.sql`, `20261216000000_shared_store_cash.sql`, `20261217000000_grain_open_stock.sql`, `20261218000000_recharge_ebalance.sql`, `20261219000000_recharge_package_consumption.sql`.
+2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 5).
+3. Jornada completa con usuario real (§173): apertura con saldo anterior, dos turnos, ventas, devolución, cierre, venta rápida, reapertura.
+4. Roles: intentar `register_ebalance_movement` con `store_cashier` (debe fallar), vender con cajero (debe pasar).
+5. Recarga real: comprar saldo, vender denominación y paquete con `ebalance_amount`, confirmar operación, verificar saldo.
+6. Concurrencia: dos navegadores vendiendo el mismo grano suelto y la misma recarga simultáneamente.
+
+## Riesgos conocidos
+
+- `save_recharge_company`: paquetes NUEVOS se enlazan a `ebalance_amount` por `name`+`sale_price`; dos paquetes nuevos idénticos en la misma compañía recibirían el mismo consumo (caso improbable; documentado).
+- Las devoluciones de recargas con operación `confirmed` dejan una inconsistencia contable potencial (reembolso sin reversión de saldo): decisión deliberada §21 — el saldo solo se recupera con confirmación del proveedor vía `register_ebalance_movement` (ajuste).
+- `list_recharge_companies` cambió de firma: si el frontend viejo corre contra migraciones nuevas sin redesplegar, fallará — desplegar frontend y migraciones juntos.
+- Bundle único de ~656 kB (advertencia de Vite); code-splitting pendiente, no bloqueante.

@@ -8,6 +8,7 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `20261216000000_shared_store_cash.sql`
 - `20261217000000_grain_open_stock.sql`
 - `20261218000000_recharge_ebalance.sql`
+- `20261219000000_recharge_package_consumption.sql`
 
 ## Efectivo físico: un solo fondo compartido
 
@@ -43,14 +44,17 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `recharge_ebalance_movements`: auditoría `purchase` | `bonus` | `adjustment` | `consumption`, con `cost_amount`, `cash_movement_id`, `sale_id`, `balance_after` y motivo.
 - `register_ebalance_movement`: compra (exige coste real; puede pagarse desde efectivo físico → `manual_out` + `outflow_kind='balance_purchase'`), bonificación o ajuste (exige motivo). Solo `store_admin`/`store_manager`.
 - `save_recharge_company` (wrapper sobre `save_recharge_company_core`) sincroniza una presentación vendible por opción (`recharge_denominations.presentation_id`, `recharge_packages.presentation_id`): precio oficial, `is_for_sale` ligado al estado de la opción y la compañía.
-- `complete_sale` consume `amount_delivered × cantidad` del saldo electrónico para denominaciones (unidades enteras; rechaza si no alcanza). Los **paquetes no consumen saldo electrónico**.
-- El POS habilita la venta real: las opciones agregan líneas al ticket con precio bloqueado; el modal muestra el saldo electrónico y ofrece "Reponer saldo" a administradores/gerentes.
-- `list_recharge_companies` devuelve `ebalance` y `presentation_id` por opción.
+- `complete_sale` consume del saldo electrónico: `amount_delivered × cantidad` para denominaciones y `ebalance_amount × cantidad` para paquetes (unidades enteras; rechaza si no alcanza).
+- `recharge_operations` registra cada venta de recarga como `pending`; el operador la marca `confirmed`, `failed` o `reverted` desde el modal (`set_recharge_operation_status`). La reversión no repone saldo por sí sola.
+- El POS habilita la venta real: las opciones agregan líneas al ticket con precio bloqueado; el modal muestra el saldo electrónico, ofrece "Reponer saldo" a administradores/gerentes y lista las recargas pendientes de confirmar.
+- `list_recharge_companies` devuelve `ebalance` y `presentation_id`/`ebalance_amount` por opción.
 
 ## Pendientes conocidos
 
-- Confirmación del servicio con la operadora y reversa automática de recargas fallidas.
-- Las devoluciones de líneas de recarga no reponen el saldo electrónico (tratar manualmente por ahora).
+- Integración automática con la operadora (la confirmación hoy es manual vía `recharge_operations`).
+- Las devoluciones de líneas de recarga no reponen el saldo electrónico (decisión deliberada; recuperación solo con confirmación del proveedor vía ajuste auditado).
+- Fondo electrónico compartido entre compañías y multi-proveedor: pendiente.
+- Fases 4–13 del plan maestro (Distribuidores, Contabilidad, Estadísticas, Familia, Personal, transferencias entre espacios, simulaciones, respaldos, entorno de pruebas, despliegue): pendientes; ver `docs/REQUIREMENTS_TRACEABILITY.md`.
 - Aplicar las migraciones pendientes listadas arriba en Supabase.
 
 ## Verificación
