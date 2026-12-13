@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '../../components/ui';
 
-export function VoiceSearchButton({ onResult }: { onResult: (text: string) => void }) {
+export function VoiceSearchButton({ onResult, onActivate }: { onResult: (text: string) => void; onActivate?: () => void }) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -41,6 +41,7 @@ export function VoiceSearchButton({ onResult }: { onResult: (text: string) => vo
     recognitionRef.current = recognition;
     setMessage(null);
     setListening(true);
+    onActivate?.();
     try {
       recognition.start();
     } catch {

@@ -13,6 +13,7 @@ import {
   cartTotal,
   cashSuggestions,
   paymentSummary,
+  roundSaleMoney,
   scannerStorageKey,
   setCartQuantity,
   validateCart,
@@ -112,9 +113,10 @@ export function PosPage() {
   const [results, setResults] = useState<ProductPosTile['product'][]>([]);
   const [cashReceived, setCashReceived] = useState('');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [creditMode, setCreditMode] = useState(false);
-  const [newCustomerName, setNewCustomerName] = useState('');
-  const [customerId, setCustomerId] = useState('');
+  const [creditKind, setCreditKind] = useState<'none' | 'fiado' | 'parcial'>('none');
+  const [paidInputMode, setPaidInputMode] = useState<'products' | 'amount'>('products');
+  const [paidLineKeys, setPaidLineKeys] = useState<string[]>([]);
+  const [customerName, setCustomerName] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -128,6 +130,7 @@ export function PosPage() {
   const [openAccountId, setOpenAccountId] = useState('');
   const [openingAmount, setOpeningAmount] = useState('0');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchTimerRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -231,14 +234,14 @@ export function PosPage() {
     void processCode(search);
   }, [processCode, scanWaitingForSession, search, sessions.length]);
 
-  const searchProducts = async (term = search) => {
+  const searchProducts = useCallback(async (term = search) => {
     setSearching(true);
     setError(null);
     try {
       const result = await fetchCatalog(workspace.id, {
         search: term,
         status: 'active',
-        pageSize: 18,
+        pageSize: 24,
         includeCosts: false,
       });
       setResults(result.products);
@@ -247,7 +250,33 @@ export function PosPage() {
     } finally {
       setSearching(false);
     }
+  }, [search, workspace.id]);
+
+  const scheduleSearch = useCallback((term: string) => {
+    if (searchTimerRef.current !== null) window.clearTimeout(searchTimerRef.current);
+    if (!term.trim()) {
+      setResults([]);
+      return;
+    }
+    searchTimerRef.current = window.setTimeout(() => { void searchProducts(term); }, 350);
+  }, [searchProducts]);
+
+  const handleSearchInput = (value: string) => {
+    setSearch(value);
+    scheduleSearch(value);
   };
+
+  const clearSearch = () => {
+    if (searchTimerRef.current !== null) window.clearTimeout(searchTimerRef.current);
+    setSearch('');
+    setResults([]);
+    setUnknownCode(null);
+    searchInputRef.current?.focus();
+  };
+
+  useEffect(() => () => {
+    if (searchTimerRef.current !== null) window.clearTimeout(searchTimerRef.current);
+  }, []);
 
   const addUnknownRequest = async () => {
     if (!unknownCode) return;
@@ -286,11 +315,24 @@ export function PosPage() {
   };
 
   const total = cartTotal(cart);
-  const payments = useMemo<SalePaymentInput[]>(() => {
-    const amount = Number(cashReceived || 0);
-    return amount > 0 ? [{ method: 'cash', amount, cash_account_id: null }] : [];
-  }, [cashReceived]);
+  const selectedPaidTotal = useMemo(
+    () => roundSaleMoney(cart.filter((line) => paidLineKeys.includes(line.key)).reduce((sum, line) => sum + line.quantity * line.unit_price, 0)),
+    [cart, paidLineKeys],
+  );
+  const effectivePaid = creditKind === 'fiado'
+    ? 0
+    : creditKind === 'parcial' && paidInputMode === 'products'
+      ? selectedPaidTotal
+      : roundSaleMoney(Number(cashReceived || 0) || 0);
+  const payments = useMemo<SalePaymentInput[]>(
+    () => (effectivePaid > 0 ? [{ method: 'cash', amount: effectivePaid, cash_account_id: null }] : []),
+    [effectivePaid],
+  );
   const summary = paymentSummary(total, payments);
+  const isSearchActive = search.trim().length > 0;
+  const togglePaidLine = (key: string) => {
+    setPaidLineKeys((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+  };
 
   useEffect(() => {
     if (!checkoutOpen) return;
@@ -338,11 +380,13 @@ export function PosPage() {
     setConfirmationOpen(true);
     setCart([]);
     setSearch('');
+    setResults([]);
     setCashReceived('');
     setCheckoutOpen(false);
-    setCreditMode(false);
-    setNewCustomerName('');
-    setCustomerId('');
+    setCreditKind('none');
+    setPaidInputMode('products');
+    setPaidLineKeys([]);
+    setCustomerName('');
     setNotes('');
     setPendingSale(null);
     setNotice(`Venta #${result.sale_number} registrada. Cambio: ${formatMoney(result.change_amount)}.`);
@@ -359,31 +403,47 @@ export function PosPage() {
       setError(validation);
       return;
     }
-    const receivedAmount = Number(cashReceived || 0);
-    if (!Number.isFinite(receivedAmount) || receivedAmount < 0 || Math.abs(receivedAmount * 100 - Math.round(receivedAmount * 100)) > 0.000001) {
-      setError('Introduce un efectivo válido con máximo dos decimales.');
+    if (creditKind !== 'fiado') {
+      const receivedAmount = Number(cashReceived || 0);
+      if ((creditKind === 'none' || paidInputMode === 'amount')
+        && (!Number.isFinite(receivedAmount) || receivedAmount < 0 || Math.abs(receivedAmount * 100 - Math.round(receivedAmount * 100)) > 0.000001)) {
+        setError('Introduce un efectivo válido con máximo dos decimales.');
+        return;
+      }
+    }
+    if (creditKind === 'none' && summary.balance > 0) {
+      setError('El efectivo recibido no cubre el total. Usa “Fiado total” o “Pago parcial” para registrar el saldo pendiente.');
       return;
     }
-    if (summary.balance > 0 && !creditMode) {
-      setError('El efectivo recibido no cubre el total. Selecciona “Fiado o pago parcial” para registrar el saldo pendiente.');
-      return;
+    if (creditKind === 'parcial') {
+      if (paidInputMode === 'products' && effectivePaid <= 0) {
+        setError('Marca en el resumen del ticket qué productos dejó pagados, o cambia a importe manual.');
+        return;
+      }
+      if (effectivePaid >= total) {
+        setError('Con ese importe queda cubierto todo el ticket: usa el cobro normal.');
+        return;
+      }
     }
-    let saleCustomerId = creditMode ? customerId || null : null;
-    if (creditMode && !saleCustomerId && newCustomerName.trim()) {
+
+    let saleCustomerId: string | null = null;
+    if (creditKind !== 'none') {
+      const trimmedName = customerName.trim();
+      const matched = trimmedName
+        ? customers.find((customer) => customer.name.trim().toLowerCase() === trimmedName.toLowerCase())
+        : customers.find((customer) => customer.name.trim().toLowerCase() === 'cliente general');
       try {
-        const customer = await saveCustomer({ workspace_id: workspace.id, name: newCustomerName });
-        setCustomers((current) => [...current, customer].sort((a, b) => a.name.localeCompare(b.name, 'es')));
-        setCustomerId(customer.id);
-        setNewCustomerName('');
-        saleCustomerId = customer.id;
+        if (matched) {
+          saleCustomerId = matched.id;
+        } else {
+          const customer = await saveCustomer({ workspace_id: workspace.id, name: trimmedName || 'Cliente general' });
+          setCustomers((current) => [...current, customer].sort((a, b) => a.name.localeCompare(b.name, 'es')));
+          saleCustomerId = customer.id;
+        }
       } catch (err) {
         setError(readableError(err));
         return;
       }
-    }
-    if (summary.balance > 0 && !saleCustomerId) {
-      setError('Selecciona o crea un cliente para dejar un saldo pendiente.');
-      return;
     }
 
     const key = retry && pendingSale ? pendingSale.key : newIdempotencyKey();
@@ -393,7 +453,7 @@ export function PosPage() {
       cart,
       payments,
       saleCustomerId,
-      creditMode ? notes : '',
+      creditKind !== 'none' ? notes : '',
       key,
     );
     const fingerprint = JSON.stringify({ ...payload, idempotency_key: undefined });
@@ -440,11 +500,19 @@ export function PosPage() {
 
   const openCheckout = () => {
     setCheckoutOpen(true);
-    setCreditMode(false);
-    setCustomerId('');
-    setNewCustomerName('');
+    setCreditKind('none');
+    setPaidInputMode('products');
+    setPaidLineKeys([]);
+    setCustomerName('');
     setNotes('');
     setCashReceived(total.toFixed(2));
+  };
+
+  const selectCreditKind = (kind: 'none' | 'fiado' | 'parcial') => {
+    setCreditKind(kind);
+    if (kind === 'fiado') setCashReceived('0');
+    if (kind === 'parcial') setCashReceived('');
+    if (kind === 'none') setCashReceived(total.toFixed(2));
   };
 
   const moveTile = (tileId: string, direction: -1 | 1) => {
@@ -581,19 +649,27 @@ export function PosPage() {
                     aria-label="Buscar producto para vender"
                     placeholder="Nombre, alias, marca o código interno/barras"
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => handleSearchInput(event.target.value)}
                     onKeyDown={(event) => {
+                      if (event.key === 'Escape') { clearSearch(); return; }
                       if (event.key !== 'Enter') return;
                       void processCode(search).then((added) => {
                         if (!added) void searchProducts();
                       });
                     }}
                   />
-                  <VoiceSearchButton onResult={(text) => { setSearch(text); void searchProducts(text); }} />
+                  {isSearchActive ? (
+                    <button type="button" className="button button-ghost search-clear" aria-label="Limpiar búsqueda" onClick={clearSearch}>✕</button>
+                  ) : null}
+                  <VoiceSearchButton
+                    onActivate={() => searchInputRef.current?.focus()}
+                    onResult={(text) => { handleSearchInput(text); searchInputRef.current?.focus(); }}
+                  />
                   <Button variant="secondary" loading={searching} onClick={() => void searchProducts()}>Buscar</Button>
                 </div>
               </Card>
 
+              {!isSearchActive ? (
               <section className="fixed-access-section">
                 <div className="pos-section-heading">
                   <h3>Accesos fijos</h3>
@@ -619,6 +695,12 @@ export function PosPage() {
                     <span>{activeRechargeCompanies.length ? `${activeRechargeCompanies.length} compañía${activeRechargeCompanies.length === 1 ? '' : 's'}` : 'Sin compañías'}</span>
                     <small>Saldo y paquetes</small>
                   </button>
+                  <Link className="pos-product-card pos-fixed-card" to="/app/tienda/fiado" aria-label="Cobrar fiados anteriores">
+                    <PosProductIcon icon="tag" color="purple" shape="rounded" />
+                    <strong>Fiados</strong>
+                    <span>Cuentas por cobrar</span>
+                    <small>Cobrar fiado anterior</small>
+                  </Link>
                 </div>
                 {selectedBulkTile?.product ? (
                   <div className="bulk-presentation-selector" role="dialog" aria-label={`Presentaciones de ${selectedBulkTile.product.name}`}>
@@ -642,10 +724,13 @@ export function PosPage() {
                   </div>
                 ) : null}
               </section>
+              ) : null}
 
-              {results.length > 0 ? (
+              {isSearchActive ? (
                 <section>
                   <h3>Resultados</h3>
+                  {searching ? <p className="muted">Buscando…</p> : null}
+                  {!searching && results.length === 0 ? <p className="muted">Sin resultados para «{search.trim()}».</p> : null}
                   <div className="pos-card-grid">
                     {results.map((product) => {
                       if (!product) return null;
@@ -663,6 +748,7 @@ export function PosPage() {
                 </section>
               ) : null}
 
+              {!isSearchActive ? (
               <section>
                 <div className="pos-section-heading">
                   <h3>Productos frecuentes</h3>
@@ -747,6 +833,7 @@ export function PosPage() {
                   </div>
                 ) : null}
               </section>
+              ) : null}
             </section>
 
             <aside className="pos-ticket" aria-label="Ticket actual">
@@ -782,7 +869,6 @@ export function PosPage() {
                 </dl>
                 <div className="button-row ticket-actions">
                   <Button disabled={cart.length === 0 || !activeSession} onClick={openCheckout}>Cobrar {formatMoney(total)}</Button>
-                  <Link className="button button-secondary" to="/app/tienda/fiado">Cobrar fiado anterior</Link>
                 </div>
               </Card>
 
@@ -835,8 +921,8 @@ export function PosPage() {
                   <div className="recharge-option-grid">
                     {activeRechargeDenominations.map((option) => (
                       <article key={option.id} className="recharge-option-card">
-                        <strong>{formatMoney(option.amount_delivered)} de saldo</strong>
-                        <span>Precio {formatMoney(option.sale_price)}</span>
+                        <strong>Recarga de {formatMoney(option.amount_delivered)}</strong>
+                        <span>El cliente paga {formatMoney(option.amount_delivered)}</span>
                       </article>
                     ))}
                     {activeRechargeDenominations.length === 0 ? <p className="muted">No hay opciones activas de saldo.</p> : null}
@@ -866,64 +952,100 @@ export function PosPage() {
           <section className="modal-card pos-checkout-modal">
             <div className="pos-section-heading">
               <div>
-                <p className="eyebrow">Cobro en efectivo</p>
+                <p className="eyebrow">{creditKind === 'fiado' ? 'Fiado total' : creditKind === 'parcial' ? 'Pago parcial' : 'Cobro en efectivo'}</p>
                 <h2>{formatMoney(total)}</h2>
               </div>
               <Button variant="ghost" onClick={() => setCheckoutOpen(false)}>Volver al ticket</Button>
             </div>
             <div className="checkout-grid">
               <section className="checkout-summary" aria-label="Resumen del ticket">
-                <h3>Ticket actual</h3>
+                <h3>Ticket actual{creditKind === 'parcial' && paidInputMode === 'products' ? ' · marca lo pagado' : ''}</h3>
                 <div className="checkout-lines">
-                  {cart.map((line) => (
-                    <div key={line.key} className="checkout-line">
-                      <span>{line.product_name} · {line.presentation_name}</span>
-                      <strong>{formatQuantity(line.quantity)} × {formatMoney(line.unit_price)}</strong>
-                    </div>
-                  ))}
+                  {cart.map((line) => {
+                    const markPaid = creditKind === 'parcial' && paidInputMode === 'products';
+                    const isPaid = paidLineKeys.includes(line.key);
+                    return (
+                      <div key={line.key} className={`checkout-line ${isPaid ? 'is-paid' : ''}`}>
+                        {markPaid ? (
+                          <label className="checkout-line-check">
+                            <input type="checkbox" checked={isPaid} onChange={() => togglePaidLine(line.key)} aria-label={`${line.product_name} pagado`} />
+                          </label>
+                        ) : null}
+                        <span>{line.product_name} · {line.presentation_name}</span>
+                        <strong>{formatQuantity(line.quantity)} × {formatMoney(line.unit_price)}</strong>
+                      </div>
+                    );
+                  })}
                 </div>
                 <dl className="checkout-inline-total"><div><dt>Total</dt><dd>{formatMoney(total)}</dd></div></dl>
               </section>
 
               <section className="checkout-payment" aria-label="Datos de cobro">
-                <Field label="Efectivo recibido" htmlFor="cash-received">
-                  <input id="cash-received" className="money-input" type="number" min="0" step="0.01" inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} onWheel={(event) => event.currentTarget.blur()} />
-                </Field>
-                <div className="suggestion-row" aria-label="Importes sugeridos">
-                  {cashSuggestions(total).map((amount) => <button key={amount} type="button" className="button button-secondary" onClick={() => setCashReceived(amount.toFixed(2))}>{formatMoney(amount)}</button>)}
-                  <button type="button" className="button button-secondary" onClick={() => setCashReceived(total.toFixed(2))}>Pago exacto</button>
-                </div>
-                <dl className="checkout-inline-total">
-                  <div><dt>Cambio</dt><dd>{formatMoney(summary.change)}</dd></div>
-                  {creditMode ? <div><dt>Saldo pendiente</dt><dd>{formatMoney(summary.balance)}</dd></div> : null}
-                </dl>
-                {!creditMode ? <Button variant="secondary" onClick={() => setCreditMode(true)}>Fiado o pago parcial</Button> : null}
-                {creditMode ? (
+                {creditKind === 'none' ? (
+                  <>
+                    <Field label="Efectivo recibido" htmlFor="cash-received">
+                      <input id="cash-received" className="money-input" type="number" min="0" step="0.01" inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} onWheel={(event) => event.currentTarget.blur()} />
+                    </Field>
+                    <div className="suggestion-row" aria-label="Importes sugeridos">
+                      {cashSuggestions(total).map((amount) => <button key={amount} type="button" className="button button-secondary" onClick={() => setCashReceived(amount.toFixed(2))}>{formatMoney(amount)}</button>)}
+                      <button type="button" className="button button-secondary" onClick={() => setCashReceived(total.toFixed(2))}>Pago exacto</button>
+                    </div>
+                    <dl className="checkout-inline-total">
+                      <div><dt>Cambio</dt><dd>{formatMoney(summary.change)}</dd></div>
+                    </dl>
+                    <div className="credit-kind-row" aria-label="Otras formas de cobro">
+                      <button type="button" className="button button-secondary" onClick={() => selectCreditKind('fiado')}>Fiado total</button>
+                      <button type="button" className="button button-secondary" onClick={() => selectCreditKind('parcial')}>Pago parcial</button>
+                    </div>
+                  </>
+                ) : (
                   <section className="credit-panel">
                     <div className="pos-section-heading">
-                      <p className="muted">Registra solo lo cobrado ahora; el resto quedará pendiente.</p>
-                      <Button type="button" variant="ghost" onClick={() => setCashReceived('0')}>Sin pago inicial</Button>
+                      <p className="muted">
+                        {creditKind === 'fiado'
+                          ? 'Todo el ticket quedará como deuda pendiente.'
+                          : 'Registra solo lo cobrado ahora; el resto quedará pendiente.'}
+                      </p>
+                      <Button type="button" variant="ghost" onClick={() => selectCreditKind('none')}>Cobro normal</Button>
                     </div>
-                    <Field label="Cliente" htmlFor="sale-customer">
-                      <select id="sale-customer" value={customerId} onChange={(event) => { setCustomerId(event.target.value); if (event.target.value) setNewCustomerName(''); }}>
-                        <option value="">Seleccionar cliente</option>
-                        {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-                      </select>
+                    {creditKind === 'parcial' ? (
+                      <div className="pos-mode-tabs" role="tablist" aria-label="Cómo registrar lo pagado">
+                        <button type="button" className={paidInputMode === 'products' ? 'is-active' : ''} onClick={() => setPaidInputMode('products')}>Productos pagados</button>
+                        <button type="button" className={paidInputMode === 'amount' ? 'is-active' : ''} onClick={() => { setPaidInputMode('amount'); setCashReceived(''); }}>Importe pagado</button>
+                      </div>
+                    ) : null}
+                    {creditKind === 'parcial' && paidInputMode === 'products' ? (
+                      <dl className="checkout-inline-total">
+                        <div><dt>Importe pagado</dt><dd>{formatMoney(selectedPaidTotal)}</dd></div>
+                      </dl>
+                    ) : null}
+                    {creditKind === 'parcial' && paidInputMode === 'amount' ? (
+                      <Field label="Importe pagado" htmlFor="partial-paid">
+                        <input id="partial-paid" className="money-input" type="number" min="0" step="0.01" inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} onWheel={(event) => event.currentTarget.blur()} />
+                      </Field>
+                    ) : null}
+                    <dl className="checkout-inline-total">
+                      <div><dt>Saldo pendiente</dt><dd>{formatMoney(summary.balance)}</dd></div>
+                    </dl>
+                    <Field label="Cliente (se registra automáticamente)" htmlFor="sale-customer">
+                      <input id="sale-customer" list="pos-customers" value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Cliente general" />
+                      <datalist id="pos-customers">
+                        {customers.map((customer) => <option key={customer.id} value={customer.name} />)}
+                      </datalist>
                     </Field>
-                    <Field label="Crear cliente rápidamente" htmlFor="new-customer">
-                      <input id="new-customer" value={newCustomerName} onChange={(event) => { setNewCustomerName(event.target.value); if (event.target.value) setCustomerId(''); }} placeholder="Nombre del cliente" />
-                    </Field>
-                    <Field label="Observaciones" htmlFor="sale-notes">
-                      <textarea id="sale-notes" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
+                    <Field label="Descripción" htmlFor="sale-notes">
+                      <textarea id="sale-notes" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Detalle del fiado o pago parcial" />
                     </Field>
                   </section>
-                ) : null}
+                )}
               </section>
             </div>
             <div className="checkout-footer">
               <Button variant="secondary" onClick={() => setCheckoutOpen(false)}>Volver al ticket</Button>
               {pendingSale ? <Button variant="secondary" disabled={submitting} onClick={() => void submitSale(true)}>Comprobar venta</Button> : null}
-              <Button loading={submitting} disabled={cart.length === 0 || !activeSession} onClick={() => void submitSale(false)}>Confirmar cobro</Button>
+              <Button loading={submitting} disabled={cart.length === 0 || !activeSession} onClick={() => void submitSale(false)}>
+                {creditKind === 'fiado' ? 'Registrar fiado' : creditKind === 'parcial' ? 'Registrar pago parcial' : 'Confirmar cobro'}
+              </Button>
             </div>
           </section>
         </div>

@@ -9,7 +9,7 @@ import type {
 } from '../types';
 import { roundQuantity } from './inventory';
 
-function roundSaleMoney(value: number): number {
+export function roundSaleMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
