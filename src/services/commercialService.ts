@@ -36,6 +36,8 @@ import type {
   ProductBarcode,
   ProductInventory,
   ProductPresentation,
+  RechargeCompany,
+  SaveRechargeCompanyPayload,
 } from '../types';
 
 function requireSupabase() {
@@ -432,6 +434,22 @@ export async function fetchSaleByNumber(workspaceId: string, saleNumber: number)
 
 export async function processSaleReturn(payload: ReturnSalePayload): Promise<ReturnSaleResult> {
   return rpc('process_sale_return', { p_payload: payload });
+}
+
+export async function fetchRechargeCompanies(workspaceId: string): Promise<RechargeCompany[]> {
+  const rows = await rpc<Array<Omit<RechargeCompany, 'denominations' | 'packages'> & {
+    denominations: RechargeCompany['denominations'] | string;
+    packages: RechargeCompany['packages'] | string;
+  }>>('list_recharge_companies', { p_workspace_id: workspaceId });
+  return rows.map((row) => ({
+    ...row,
+    denominations: typeof row.denominations === 'string' ? JSON.parse(row.denominations) as RechargeCompany['denominations'] : row.denominations,
+    packages: typeof row.packages === 'string' ? JSON.parse(row.packages) as RechargeCompany['packages'] : row.packages,
+  }));
+}
+
+export async function saveRechargeCompany(payload: SaveRechargeCompanyPayload): Promise<{ recharge_company_id: string; product_id: string }> {
+  return rpc('save_recharge_company', { p_payload: payload });
 }
 
 async function hydrateTileProducts(workspaceId: string, tiles: ProductPosTile[]): Promise<ProductPosTile[]> {

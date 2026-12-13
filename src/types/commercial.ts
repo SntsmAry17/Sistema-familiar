@@ -238,6 +238,56 @@ export interface SaleRefund {
   created_at: string;
 }
 
+export interface RechargeDenomination {
+  id: string;
+  amount_delivered: number;
+  sale_price: number;
+  status: EntityStatus;
+  sort_order: number;
+}
+
+export interface RechargePackage {
+  id: string;
+  name: string;
+  sale_price: number;
+  description: string | null;
+  validity: string | null;
+  status: EntityStatus;
+  sort_order: number;
+}
+
+export interface RechargeCompany {
+  id: string;
+  product_id: string;
+  name: string;
+  status: EntityStatus;
+  pos_icon_key: string;
+  pos_color_key: string;
+  pos_shape: PosTileShape;
+  denominations: RechargeDenomination[];
+  packages: RechargePackage[];
+}
+
+export interface SaveRechargeCompanyPayload {
+  id?: string;
+  product_id?: string;
+  workspace_id: string;
+  category_id: string;
+  sku?: string;
+  name: string;
+  description?: string;
+  brand?: string;
+  aliases?: string[];
+  status?: EntityStatus;
+  pos_icon_key?: string;
+  pos_color_key?: string;
+  pos_shape?: PosTileShape;
+  denominations: Array<Omit<RechargeDenomination, 'id' | 'status' | 'sort_order'> & Partial<RechargeDenomination>>;
+  packages: Array<Omit<RechargePackage, 'id' | 'status' | 'sort_order' | 'description' | 'validity'> & Partial<RechargePackage>>;
+  change_reason?: string;
+  idempotency_key: string;
+}
+
 export interface ProductPosTile {
   id: string;
   workspace_id: string;
