@@ -46,7 +46,16 @@ import type {
   RechargeCompany,
   RechargeOperation,
   RegisterEbalanceMovementPayload,
+  RegisterPurchasePayload,
+  RegisterPurchaseResult,
+  RegisterSupplierPaymentPayload,
+  SaveSupplierPayload,
   SaveRechargeCompanyPayload,
+  Supplier,
+  SupplierDebt,
+  SupplierPayment,
+  Purchase,
+  PurchaseItem,
 } from '../types';
 
 function requireSupabase() {
@@ -725,4 +734,84 @@ export async function updateProductRequestStatus(workspaceId: string, id: string
     .eq('workspace_id', workspaceId)
     .eq('id', id);
   throwIfError(error);
+}
+
+export async function fetchSuppliers(workspaceId: string, includeInactive = false): Promise<Supplier[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('suppliers')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('name');
+  if (!includeInactive) query = query.eq('status', 'active');
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as Supplier[];
+}
+
+export async function saveSupplier(payload: SaveSupplierPayload): Promise<{ supplier_id: string }> {
+  return rpc('save_supplier', payload as unknown as Record<string, unknown>);
+}
+
+export async function fetchPurchases(workspaceId: string, limit = 50): Promise<Purchase[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('purchases')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('purchased_at', { ascending: false })
+    .limit(limit);
+  throwIfError(error);
+  const purchases = (data ?? []) as Purchase[];
+  if (!purchases.length) return purchases;
+
+  const { data: items, error: itemsError } = await client
+    .from('purchase_items')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .in('purchase_id', purchases.map((purchase) => purchase.id));
+  throwIfError(itemsError);
+
+  const itemsByPurchase = new Map<string, PurchaseItem[]>();
+  for (const item of (items ?? []) as PurchaseItem[]) {
+    const list = itemsByPurchase.get(item.purchase_id) ?? [];
+    list.push(item);
+    itemsByPurchase.set(item.purchase_id, list);
+  }
+  return purchases.map((purchase) => ({ ...purchase, items: itemsByPurchase.get(purchase.id) ?? [] }));
+}
+
+export async function registerPurchase(payload: RegisterPurchasePayload): Promise<RegisterPurchaseResult> {
+  return rpc('register_purchase', payload as unknown as Record<string, unknown>);
+}
+
+export async function fetchSupplierDebts(workspaceId: string, activeOnly = false): Promise<SupplierDebt[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('supplier_debts')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false });
+  if (activeOnly) query = query.eq('status', 'active');
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as SupplierDebt[];
+}
+
+export async function fetchSupplierPayments(workspaceId: string, debtIds?: string[]): Promise<SupplierPayment[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('supplier_payments')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (debtIds?.length) query = query.in('supplier_debt_id', debtIds);
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as SupplierPayment[];
+}
+
+export async function registerSupplierPayment(payload: RegisterSupplierPaymentPayload): Promise<{ payment_id: string; cash_movement_id: string }> {
+  return rpc('register_supplier_payment', payload as unknown as Record<string, unknown>);
 }

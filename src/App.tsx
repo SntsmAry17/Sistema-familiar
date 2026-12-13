@@ -23,6 +23,9 @@ import { DebtsPage } from './features/store/DebtsPage';
 import { ReturnsPage } from './features/store/ReturnsPage';
 import { PosTilesPage } from './features/store/PosTilesPage';
 import { AgendaPage } from './features/store/AgendaPage';
+import { SuppliersPage } from './features/store/SuppliersPage';
+import { PurchasesPage } from './features/store/PurchasesPage';
+import { SupplierDebtsPage } from './features/store/SupplierDebtsPage';
 import { PendingFeaturePage } from './features/store/PendingFeaturePage';
 import { FamilyPage } from './features/family/FamilyPage';
 import { PersonalPage } from './features/personal/PersonalPage';
@@ -63,6 +66,9 @@ export default function App() {
               <Route path="fiado" element={<DebtsPage />} />
               <Route path="devoluciones" element={<ReturnsPage />} />
               <Route path="agenda" element={<AgendaPage />} />
+              <Route path="proveedores" element={<SuppliersPage />} />
+              <Route path="compras" element={<PurchasesPage />} />
+              <Route path="cuentas-por-pagar" element={<SupplierDebtsPage />} />
               <Route path="pos/tarjetas" element={<PosTilesPage />} />
               <Route path="pendiente/:feature" element={<PendingFeaturePage />} />
               <Route path="catalogo" element={<CatalogPage />} />

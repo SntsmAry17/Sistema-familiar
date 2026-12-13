@@ -77,6 +77,8 @@ export const CASH_OUTFLOW_LABELS = {
   family_expense: 'Gasto familiar',
   personal_expense: 'Gasto personal',
   other_withdrawal: 'Otro retiro',
+  balance_purchase: 'Compra de saldo electrónico',
+  supplier_payment: 'Pago a proveedor',
 } as const;
 
 export const CASH_MOVEMENT_LABELS = {

@@ -3,7 +3,7 @@ import type { CatalogProduct, ProductPresentation } from './inventory';
 
 export type CashAccountType = 'sales_drawer' | 'distributor_fund' | 'reserve' | 'bank' | 'other';
 export type CashSessionStatus = 'open' | 'closed';
-export type CashOutflowKind = 'business_expense' | 'family_expense' | 'personal_expense' | 'other_withdrawal';
+export type CashOutflowKind = 'business_expense' | 'family_expense' | 'personal_expense' | 'other_withdrawal' | 'balance_purchase' | 'supplier_payment';
 export type CashMovementType =
   | 'manual_in'
   | 'manual_out'
@@ -490,4 +490,133 @@ export interface ReturnSaleResult {
 export interface OperationStatusResult {
   status: 'missing' | 'processing' | 'completed';
   response?: CompleteSaleResult;
+}
+
+export type SupplierKind = 'products' | 'grains' | 'recharges' | 'services' | 'other';
+
+export interface Supplier {
+  id: string;
+  workspace_id: string;
+  name: string;
+  contact_name: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  supplier_type: SupplierKind;
+  visit_days: string | null;
+  order_days: string | null;
+  delivery_days: string | null;
+  payment_terms: string | null;
+  notes: string | null;
+  status: EntityStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SaveSupplierPayload {
+  workspace_id: string;
+  id?: string;
+  name: string;
+  contact_name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  supplier_type?: SupplierKind;
+  visit_days?: string;
+  order_days?: string;
+  delivery_days?: string;
+  payment_terms?: string;
+  notes?: string;
+  status?: EntityStatus;
+}
+
+export interface PurchaseItem {
+  id: string;
+  workspace_id: string;
+  purchase_id: string;
+  product_id: string;
+  presentation_id: string | null;
+  quantity: number;
+  unit_cost: number;
+  base_quantity: number;
+  line_total: number;
+  inventory_movement_id: string | null;
+}
+
+export interface Purchase {
+  id: string;
+  workspace_id: string;
+  supplier_id: string | null;
+  purchased_at: string;
+  total_amount: number;
+  paid_amount: number;
+  invoice_ref: string | null;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+  items?: PurchaseItem[];
+}
+
+export interface PurchaseLineInput {
+  product_id: string;
+  presentation_id?: string;
+  quantity: number;
+  unit_cost: number;
+  location?: string;
+}
+
+export interface RegisterPurchasePayload {
+  workspace_id: string;
+  supplier_id?: string;
+  items: PurchaseLineInput[];
+  paid_amount: number;
+  cash_account_id?: string;
+  invoice_ref?: string;
+  notes?: string;
+  reason?: string;
+  idempotency_key: string;
+}
+
+export interface RegisterPurchaseResult {
+  purchase_id: string;
+  total_amount: number;
+  paid_amount: number;
+  supplier_debt_id?: string | null;
+}
+
+export interface SupplierDebt {
+  id: string;
+  workspace_id: string;
+  supplier_id: string;
+  purchase_id: string | null;
+  original_amount: number;
+  paid_amount: number;
+  due_date: string | null;
+  notes: string | null;
+  status: EntityStatus;
+  created_by: string;
+  created_at: string;
+}
+
+export interface SupplierPayment {
+  id: string;
+  workspace_id: string;
+  supplier_id: string;
+  supplier_debt_id: string;
+  amount: number;
+  cash_movement_id: string | null;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface RegisterSupplierPaymentPayload {
+  workspace_id: string;
+  supplier_debt_id: string;
+  amount: number;
+  cash_account_id: string;
+  reason?: string;
+  notes?: string;
+  idempotency_key: string;
 }

@@ -5,10 +5,12 @@ import {
   Boxes,
   ChevronDown,
   ClipboardList,
+  HandCoins,
   History,
   LogOut,
   LayoutDashboard,
   ListTodo,
+  PackagePlus,
   PanelLeftClose,
   PanelLeftOpen,
   ReceiptText,
@@ -17,6 +19,7 @@ import {
   ShoppingCart,
   Store,
   Tags,
+  Truck,
   UserRound,
   Wallet,
   type LucideIcon,
@@ -64,6 +67,16 @@ const GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: 'purchases',
+    label: 'Compras',
+    icon: Truck,
+    items: [
+      { to: '/app/tienda/proveedores', label: 'Proveedores', icon: Truck, manageOnly: true },
+      { to: '/app/tienda/compras', label: 'Compras', icon: PackagePlus, manageOnly: true },
+      { to: '/app/tienda/cuentas-por-pagar', label: 'Cuentas por pagar', icon: HandCoins, manageOnly: true },
+    ],
+  },
+  {
     id: 'settings',
     label: 'Configuración',
     icon: Settings,
@@ -77,9 +90,9 @@ const GROUPS: NavGroup[] = [
 function storedGroups(): Record<string, boolean> {
   try {
     const stored = window.localStorage.getItem('store-nav-groups-v3');
-    return stored ? JSON.parse(stored) as Record<string, boolean> : { sales: true, settings: true };
+    return stored ? JSON.parse(stored) as Record<string, boolean> : { sales: true, purchases: true, settings: true };
   } catch {
-    return { sales: true, settings: true };
+    return { sales: true, purchases: true, settings: true };
   }
 }
 
