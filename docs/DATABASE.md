@@ -237,10 +237,23 @@ También añade `pos_icon_key`, `pos_color_key` y `pos_shape` a `products`, `sal
 
 La migración `supabase/migrations/20261206000000_pos_tile_display_names.sql` añade `product_pos_tiles.display_name` para guardar el nombre corto configurado desde el formulario del producto. Si no está aplicada, la interfaz conserva las tarjetas existentes y usa el nombre estándar del producto/presentación.
 
+La migración `supabase/migrations/20261213000000_cash_register_control.sql` amplía caja sin reemplazar el modelo base:
+
+| Elemento | Propósito |
+|---|---|
+| `cash_accounts.description` | Ubicación, propósito o turno visible en Caja y fondos |
+| `cash_sessions.controlled_by` | Operador exclusivo actual del turno abierto |
+| `cash_sessions.control_claimed_at` | Momento de apertura, toma o transferencia de control |
+| `cash_session_control_events` | Auditoría de toma, liberación, transferencia y cierre |
+
 ### Reglas principales
 
 - Una cuenta de efectivo solo admite una sesión abierta.
+- Un turno abierto queda controlado por `controlled_by`; al liberarse queda `NULL`, se muestra sin asignar y puede reclamarse explícitamente.
+- Los triggers de `sales`, `debt_payments` y `sale_refunds` exigen que el autor autenticado sea el operador que controla la sesión.
+- Los movimientos de `cash_movements` con `cash_session_id` exigen el operador del turno o permisos administrativos de caja.
 - El saldo inicial de una cuenta y las reconciliaciones de apertura/cierre quedan como movimientos de ajuste.
+- El esperado de cierre es el saldo contable actual de la caja; los movimientos hechos durante la apertura ya forman parte de ese saldo.
 - El efectivo de una venta entra siempre a la cuenta asociada a la sesión.
 - Los pagos no monetarios no aumentan la caja física; pueden registrar una cuenta interna opcional.
 - Una venta con saldo pendiente exige cliente y crea `customer_debts`.
@@ -251,9 +264,15 @@ La migración `supabase/migrations/20261206000000_pos_tile_display_names.sql` a�
 
 ### Funciones transaccionales
 
-- `open_cash_session(jsonb)`
+- `open_cash_register(jsonb)`
+- `open_cash_session(jsonb)` (envoltorio compatible)
+- `claim_cash_session_control(jsonb)`
+- `release_cash_session_control(jsonb)`
+- `transfer_cash_session_control(jsonb)`
 - `close_cash_session(jsonb)`
 - `record_cash_movement(jsonb)`
+- `list_cash_registers(uuid)`
+- `list_cash_operators(uuid)`
 - `complete_sale(jsonb)`
 - `process_sale_return(jsonb)`
 - `collect_customer_debt(jsonb)`
@@ -261,10 +280,14 @@ La migración `supabase/migrations/20261206000000_pos_tile_display_names.sql` a�
 - `update_product_visual(jsonb)`
 - `get_commercial_operation(uuid, text)`
 
+`open_cash_register` valida el conteo físico, crea el turno y registra en la misma transacción entradas adicionales, transferencias entre cuentas, apartados hacia fondos y el ajuste de conciliación. `cash_entries[].included_in_count` indica si una entrada ya estaba dentro del conteo; las no incluidas aumentan el efectivo disponible antes de apartar fondos.
+
 `complete_sale` bloquea el producto/inventario, valida presentación, precio excepcional por rol, stock, pagos y cliente antes de insertar la venta, movimientos, cobros y deuda en la misma transacción.
+
+`claim_cash_session_control` permite tomar únicamente un turno liberado o ya controlado por el mismo usuario. `release_cash_session_control` lo deja sin asignar. `transfer_cash_session_control` y la recuperación administrativa quedan restringidas a administración de caja y auditadas en `cash_session_control_events`.
 
 ### RLS de Fase 3
 
 Los roles comerciales pueden leer datos de ventas, caja, clientes y solicitudes. `store_admin` y `store_manager` administran tarjetas POS, solicitudes y fondos. Los cajeros pueden vender y crear clientes/solicitudes, pero no mover fondos ni cambiar precios excepcionales.
 
-No hay permisos directos de escritura para ventas, sesiones, pagos, deudas, devoluciones ni movimientos de efectivo; se accede mediante funciones controladas.
+No hay permisos directos de escritura para ventas, sesiones, pagos, deudas, devoluciones ni movimientos de efectivo; se accede mediante funciones controladas. La tabla `cash_session_control_events` solo es legible por usuarios con acceso comercial y se escribe desde los RPC `security definer`.

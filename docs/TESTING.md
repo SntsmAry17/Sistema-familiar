@@ -112,7 +112,10 @@ npm run preview
 
 - Crear cuentas y registrar saldo inicial auditado.
 - Impedir dos sesiones abiertas en la misma cuenta.
-- Apertura, venta, movimiento manual, transferencia y cierre.
+- Apertura contada, entradas incluidas/no incluidas, apartados hacia fondos, venta, movimiento manual, transferencia y cierre.
+- Un operador no puede vender, cobrar fiado ni devolver desde una caja controlada por otro usuario.
+- Una caja liberada se muestra sin asignar, puede tomarse desde Control y no permite abrir un segundo turno.
+- Liberar, recuperar y transferir un turno con auditoría y motivo.
 - Venta pagada, venta a crédito y venta mixta.
 - Cambio correcto y pago no monetario sin aumentar la caja física.
 - Descuento de stock por cada presentación.
@@ -152,7 +155,7 @@ npm run preview
 
 ## Limitaciones
 
-- Las migraciones de inventario y punto de venta fueron aplicadas; `20261207000000_fix_inventory_cost_status_casts.sql` está revisada sintácticamente pero pendiente de ejecución real.
+- Las migraciones de inventario y punto de venta fueron aplicadas; `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada y debe confirmarse en entornos nuevos. `20261213000000_cash_register_control.sql` está revisada localmente pero pendiente de ejecución real.
 - Las funciones RPC deben probarse contra Supabase antes de cargar datos reales.
 - No se generaron datos comerciales reales ni ficticios masivos.
 - Las pruebas físicas de escáner e impresora quedan pendientes por falta de hardware.

@@ -4,9 +4,10 @@
 
 - Rama de trabajo: `feature/phase-03-pos`.
 - Fase actual: Fase 3.5, mejoras de usabilidad comercial.
-- Estado: bloque A implementado localmente; typecheck, pruebas unitarias y build pasan.
+- Estado: Fase 3.5 implementada localmente; typecheck, pruebas unitarias y build pasan.
 - Migración ya aplicada: `20261205000000_commercial_pos.sql`.
-- Pendiente crítico: aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase para corregir los casts de `inventory_cost_status` en `save_product` y `record_inventory_movement`.
+- `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada en el entorno de trabajo; confirmarla si se despliega desde cero.
+- Pendiente crítico: aplicar `20261213000000_cash_register_control.sql` en Supabase para habilitar apertura distribuida, control exclusivo, liberación/recuperación y transferencia de turnos.
 - Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
 
 ## Funcionalidades completadas
@@ -100,6 +101,12 @@
 - Confirmación posterior con total, efectivo recibido, cambio, saldo pendiente, impresión y acción principal “Siguiente venta”.
 - Historial de ventas enlaza directamente a devoluciones por número; la devolución precarga la venta, permite devolver todo el ticket y estima reembolso/ajuste de deuda.
 - La navegación usa `Tienda → Cuentas por cobrar` para cobrar fiados anteriores sin abandonar el carrito guardado localmente.
+- El menú operativo se redujo a Inicio, Nueva venta, Inventario, Caja y fondos y Agenda; historial/fiados quedan bajo Ventas y categorías/tarjetas bajo Configuración.
+- `StoreCashProvider` centraliza cajas, sesiones, turno activo y operador; Inicio, POS, deudas, devoluciones y Caja comparten el mismo estado.
+- Las cajas de venta tienen operador exclusivo mediante `cash_sessions.controlled_by`; una sesión liberada queda “Sin asignar” hasta que otro operador tome el control.
+- La apertura de turno admite efectivo contado, entradas adicionales incluidas o no en el conteo y apartados hacia fondos, con conciliación respecto al saldo registrado.
+- El POS solo ofrece cajas libres para apertura, distingue cajas liberadas de cajas ocupadas y aísla el carrito por workspace/usuario/turno.
+- Cobros de fiado y devoluciones con reembolso quedan ligados al turno activo controlado por el usuario; administración puede liberar, recuperar o transferir turnos con auditoría.
 
 ## Requisitos internos pendientes — prioridad alta
 
@@ -128,12 +135,12 @@
 - Recargas telefónicas con proveedor, monto, saldo electrónico, saldo adicional, bonificaciones, comisiones y costes.
 - Compras, proveedores, recepción y lista de compras consolidada.
 - Agenda comercial completa y planificación por visitas de proveedores.
-- Aviso directo para abrir una sesión adicional desde Nueva venta cuando la caja esté cerrada; actualmente se abre desde Caja y fondos.
+- Gestión visual de usuarios y asignación de roles dentro del workspace.
 
 ### Verificación pendiente
 
-- Aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en Supabase y confirmar `20261206000000_pos_tile_display_names.sql` si el entorno todavía no la tiene.
-- Probar los ocho escenarios de usabilidad con datos ficticios en Supabase.
+- Aplicar `20261213000000_cash_register_control.sql` en Supabase; confirmar `20261207000000_fix_inventory_cost_status_casts.sql` y `20261206000000_pos_tile_display_names.sql` si el entorno todavía no las tiene.
+- Probar los escenarios de usabilidad, apertura distribuida y control exclusivo con datos ficticios en Supabase.
 - Capturar pantallas reales en computadora, tablet horizontal, tablet vertical y teléfono.
 - Validar con el propietario que los textos sean comprensibles y que el flujo no exija conocer el modelo interno.
 
@@ -144,6 +151,7 @@
 - `supabase/migrations/20261205000000_commercial_pos.sql`
 - `supabase/migrations/20261206000000_pos_tile_display_names.sql`
 - `supabase/migrations/20261207000000_fix_inventory_cost_status_casts.sql`
+- `supabase/migrations/20261213000000_cash_register_control.sql`
 - `src/services/inventoryService.ts`
 - `src/services/commercialService.ts`
 - `src/lib/inventory.ts`
@@ -154,6 +162,7 @@
 - `src/features/store/StoreShell.tsx`
 - `src/features/store/StoreNav.tsx`
 - `src/features/store/ScannerContext.tsx`
+- `src/features/store/CashContext.tsx`
 - `src/features/store/PosPage.tsx`
 - `src/features/store/PosTilesPage.tsx`
 - `src/features/store/CashPage.tsx`
@@ -198,7 +207,9 @@
 - Servicios digitales no tienen inventario físico.
 - El efectivo de ventas solo puede entrar a la cuenta de la sesión abierta.
 - Los pagos no monetarios no alteran el efectivo de la caja; pueden registrarse opcionalmente en otra cuenta interna.
-- El carrito se guarda solo localmente por workspace para conservar ventas en curso.
+- Un turno abierto solo acepta ventas, abonos y devoluciones del usuario guardado en `cash_sessions.controlled_by`; los movimientos internos permiten administración de caja para recuperación.
+- `controlled_by = null` significa turno liberado: no se hereda de `opened_by`, se muestra como sin asignar y puede reclamarse explícitamente.
+- El carrito se guarda solo localmente por workspace, usuario y turno para conservar ventas en curso sin mezclar operadores.
 - La confirmación de venta redondea cada línea a dos decimales igual que PostgreSQL.
 - Los movimientos de apertura/cierre se registran como ajustes auditables sin alterar el esperado guardado.
 - Las ventas y devoluciones bloquean producto/inventario dentro de una transacción para evitar stock negativo.
@@ -222,8 +233,8 @@
 4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
 5. Verificar que `inventory_units` contenga las unidades predefinidas.
 6. Aplicar `20261205000000_commercial_pos.sql` (ya aplicada).
-7. Confirmar `20261206000000_pos_tile_display_names.sql` y aplicar `20261207000000_fix_inventory_cost_status_casts.sql`.
-8. Crear una cuenta de caja de ventas y abrir una sesión.
+7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; aplicar `20261213000000_cash_register_control.sql`.
+8. Crear una cuenta de caja de ventas, abrir un turno y tomar control del operador correspondiente.
 9. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
 10. Probar roles `store_admin`, `store_manager` y `store_cashier`.
 
@@ -235,7 +246,8 @@
 
 ## Pruebas pendientes
 
-- Aplicar `20261207000000_fix_inventory_cost_status_casts.sql` en PostgreSQL real y repetir el registro autenticado de productos.
+- Aplicar `20261213000000_cash_register_control.sql` en PostgreSQL real y repetir apertura, venta, abono, devolución, liberación, toma y cierre.
+- Confirmar `20261207000000_fix_inventory_cost_status_casts.sql` en PostgreSQL real si el entorno no la tiene aplicada.
 - Aprobación visual del propietario en las resoluciones objetivo.
 - RLS con usuarios ficticios.
 - RPC de catálogo, inventario, caja, venta, devolución y fiado con datos reales de prueba.
@@ -248,7 +260,7 @@
 
 ## Problemas conocidos
 
-- La migración de Fase 3 ya fue aplicada; `20261207000000_fix_inventory_cost_status_casts.sql` queda pendiente para corregir `inventory_cost_status` en la base real.
+- La migración de Fase 3 ya fue aplicada; `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada, pero debe confirmarse en despliegues nuevos. La migración `20261213000000_cash_register_control.sql` queda pendiente en Supabase.
 - La detección del escáner por velocidad/prefijo debe validarse con el modelo físico real.
 - Los reembolsos registrados actualmente son en efectivo; no hay reversa a tarjeta o transferencia.
 - `store_manager` actualmente tiene los mismos permisos de costes que `store_admin`; puede subdividirse después.
@@ -256,7 +268,7 @@
 - No hay gestión visual de usuarios ni asignación de roles.
 - El filtro por estado de stock se aplica en cliente dentro de la página solicitada.
 - La organización de tarjetas usa controles accesibles de flecha; arrastrar y soltar queda como mejora posterior.
-- La apertura de una sesión adicional fuera del horario habitual existe como operación segura, pero debe iniciarse desde Caja y fondos; falta un aviso con acceso directo dentro del POS.
+- `assert_cash_session_operator_or_manager` queda definida como helper reservado, aunque los triggers actuales solo usan la validación estricta de operador o la variante específica de movimientos.
 - Distribuidores, contabilidad y estadísticas son accesos informativos, no módulos implementados.
 - Familia y Personal conservan solo identidad visual y acceso; sus finanzas no están implementadas.
 - El modelo actual no separa sacos completos de grano abierto; el POS solo informa que usa existencias totales.
@@ -265,7 +277,7 @@
 
 ## Siguiente fase recomendada
 
-No iniciar Fase 4 hasta obtener aprobación visual del rediseño, aplicar `20261207000000_fix_inventory_cost_status_casts.sql`, confirmar `20261206000000_pos_tile_display_names.sql` y verificar ventas, caja, RLS, concurrencia, escáner e impresión en Supabase de prueba.
+No iniciar Fase 4 hasta obtener aprobación visual del rediseño, aplicar `20261213000000_cash_register_control.sql`, confirmar `20261207000000_fix_inventory_cost_status_casts.sql` y `20261206000000_pos_tile_display_names.sql`, y verificar ventas, caja, control de turnos, RLS, concurrencia, escáner e impresión en Supabase de prueba.
 
 Luego implementar Fase 4:
 
