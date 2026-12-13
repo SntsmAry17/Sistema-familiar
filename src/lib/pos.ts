@@ -244,8 +244,8 @@ export function processScannerKey(
   return { state: { value, lastAt: at } };
 }
 
-export function scannerStorageKey(workspaceId: string): string {
-  return `gestion-integral-pos-cart:${workspaceId}`;
+export function scannerStorageKey(workspaceId: string, userId?: string | null, sessionId?: string | null): string {
+  return ['gestion-integral-pos-cart', workspaceId, userId ?? 'anonymous', sessionId ?? 'no-session'].join(':');
 }
 
 export function scannerSettingsStorageKey(): string {

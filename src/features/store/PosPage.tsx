@@ -22,8 +22,6 @@ import { isSupabaseConfigured } from '../../lib/supabase';
 import {
   completeSale,
   createProductRequest,
-  fetchCashAccounts,
-  fetchCashSessions,
   fetchCommercialOperation,
   fetchCustomers,
   fetchAllPosTiles,
@@ -39,8 +37,6 @@ import {
   readableError,
 } from '../../services/inventoryService';
 import type {
-  CashAccount,
-  CashSessionWithAccount,
   CompleteSaleResult,
   Customer,
   ProductPosTile,
@@ -52,6 +48,7 @@ import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { PosProductIcon } from './PosProductIcon';
 import { SaleTicket } from './SaleTicket';
 import { StoreShell } from './StoreShell';
+import { useStoreCash } from './CashContext';
 import { useStoreScanner } from './ScannerContext';
 import { VoiceSearchButton } from './VoiceSearchButton';
 
@@ -61,9 +58,9 @@ const TILE_SHAPES: PosTileShape[] = ['rounded', 'square', 'circle', 'pill'];
 
 const isBulkTile = (tile: ProductPosTile) => tile.product?.item_type === 'physical_divisible';
 
-function loadCart(workspaceId: string): PosCartLine[] {
+function loadCart(workspaceId: string, userId?: string | null, sessionId?: string | null): PosCartLine[] {
   try {
-    const raw = window.localStorage.getItem(scannerStorageKey(workspaceId));
+    const raw = window.localStorage.getItem(scannerStorageKey(workspaceId, userId, sessionId));
     return raw ? JSON.parse(raw) as PosCartLine[] : [];
   } catch {
     return [];
@@ -80,9 +77,14 @@ function saleablePresentation(product: ProductPosTile['product'], presentationId
 export function PosPage() {
   const { workspace, role } = useWorkspaceOutletContext();
   const scanner = useStoreScanner();
-  const [accounts, setAccounts] = useState<CashAccount[]>([]);
-  const [sessions, setSessions] = useState<CashSessionWithAccount[]>([]);
-  const [sessionId, setSessionId] = useState('');
+  const cash = useStoreCash();
+  const sessions = cash.ownSessions;
+  const activeSession = cash.activeSession;
+  const availableRegisters = cash.registers.filter((register) => !register.cash_session_id);
+  const releasedRegisters = cash.registers.filter((register) => register.cash_session_id && register.controlled_by === null);
+  const occupiedRegisters = cash.registers.filter((register) => register.cash_session_id && register.controlled_by !== null && register.controlled_by !== cash.userId);
+  const sessionCartKey = activeSession?.id ?? null;
+  const [cartSessionId, setCartSessionId] = useState<string | null>(sessionCartKey);
   const [tiles, setTiles] = useState<ProductPosTile[]>([]);
   const [tilePage, setTilePage] = useState(0);
   const [tileSort, setTileSort] = useState<'custom' | 'alpha' | 'top' | 'favorites'>('custom');
@@ -98,9 +100,10 @@ export function PosPage() {
   });
   const [saleFrequencies, setSaleFrequencies] = useState<Record<string, number>>({});
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [cart, setCart] = useState<PosCartLine[]>(() => loadCart(workspace.id));
+  const [cart, setCart] = useState<PosCartLine[]>(() => loadCart(workspace.id, cash.userId, sessionCartKey));
   const [search, setSearch] = useState('');
   const [barcode, setBarcode] = useState('');
+  const [scanWaitingForSession, setScanWaitingForSession] = useState(false);
   const [results, setResults] = useState<ProductPosTile['product'][]>([]);
   const [cashReceived, setCashReceived] = useState('');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -128,21 +131,15 @@ export function PosPage() {
     }
     setLoading(true);
     try {
-      const [accountRows, sessionRows, tileRows, customerRows, frequencies] = await Promise.all([
-        fetchCashAccounts(workspace.id),
-        fetchCashSessions(workspace.id, true),
+      const [tileRows, customerRows, frequencies] = await Promise.all([
         fetchAllPosTiles(workspace.id),
         fetchCustomers(workspace.id),
         fetchTileSaleFrequencies(workspace.id).catch(() => ({})),
       ]);
-      setAccounts(accountRows);
-      setSessions(sessionRows);
       setTiles(tileRows);
       setTileDrafts(tileRows.filter((tile) => !isBulkTile(tile)));
       setCustomers(customerRows);
       setSaleFrequencies(frequencies);
-      setSessionId((current) => current || sessionRows[0]?.id || '');
-      setOpenAccountId((current) => current || accountRows.find((account) => account.account_type === 'sales_drawer')?.id || accountRows[0]?.id || '');
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -153,8 +150,21 @@ export function PosPage() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    window.localStorage.setItem(scannerStorageKey(workspace.id), JSON.stringify(cart));
-  }, [cart, workspace.id]);
+    if (cartSessionId === sessionCartKey) return;
+    setCart(loadCart(workspace.id, cash.userId, sessionCartKey));
+    setCartSessionId(sessionCartKey);
+  }, [cartSessionId, cash.userId, sessionCartKey, workspace.id]);
+
+  useEffect(() => {
+    if (cartSessionId !== sessionCartKey) return;
+    window.localStorage.setItem(scannerStorageKey(workspace.id, cash.userId, sessionCartKey), JSON.stringify(cart));
+  }, [cart, cartSessionId, cash.userId, sessionCartKey, workspace.id]);
+
+  useEffect(() => {
+    setOpenAccountId((current) => cash.registers.some((register) => register.cash_account_id === current && !register.cash_session_id)
+      ? current
+      : cash.registers.find((register) => !register.cash_session_id)?.cash_account_id ?? '');
+  }, [cash.registers]);
 
   useEffect(() => {
     window.localStorage.setItem(`gestion-integral-pos-favorites:${workspace.id}`, JSON.stringify(favoriteTileIds));
@@ -176,9 +186,10 @@ export function PosPage() {
     if (!code) return false;
     if (sessions.length === 0 && !allowWithoutSession) {
       setBarcode(code);
+      setScanWaitingForSession(true);
       setUnknownCode(null);
       setError(null);
-      setNotice('Abre una caja antes de agregar productos; el código quedó conservado.');
+      setNotice('Abre o toma control de una caja antes de agregar productos; el código quedó conservado.');
       return true;
     }
     setError(null);
@@ -206,6 +217,12 @@ export function PosPage() {
     scanner.consumePendingScan();
     void processCode(code);
   }, [scanner, processCode]);
+
+  useEffect(() => {
+    if (!scanWaitingForSession || sessions.length === 0 || !barcode.trim()) return;
+    setScanWaitingForSession(false);
+    void processCode(barcode);
+  }, [barcode, processCode, scanWaitingForSession, sessions.length]);
 
   const searchProducts = async (term = search) => {
     setSearching(true);
@@ -251,10 +268,9 @@ export function PosPage() {
         opening_amount: Number(openingAmount || 0),
         idempotency_key: newIdempotencyKey(),
       });
-      setSessionId(result.cash_session_id);
+      cash.selectSession(result.cash_session_id);
       setNotice('Caja abierta correctamente.');
-      await load();
-      if (barcode.trim()) await processCode(barcode, true);
+      await cash.refresh();
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -302,8 +318,8 @@ export function PosPage() {
   const bulkOptions = selectedBulkTile?.product?.presentations
     .filter((presentation) => presentation.status === 'active' && presentation.is_for_sale && presentation.sale_price !== null)
     .sort((a, b) => a.conversion_factor - b.conversion_factor) ?? [];
-  const activeSession = sessions.find((session) => session.id === sessionId) ?? sessions[0];
   const canOrganizeTiles = role === 'store_admin' || role === 'store_manager';
+  const pageLoading = loading || cash.loading;
 
   const finishSale = async (result: CompleteSaleResult) => {
     const detail = await fetchSaleDetail(workspace.id, result.sale_id);
@@ -479,7 +495,7 @@ export function PosPage() {
               <h2>Nueva venta</h2>
               <p className="muted">
                 {activeSession
-                  ? `Caja: ${activeSession.cash_account?.name ?? 'Seleccionada'} · fondo ${formatMoney(activeSession.opening_amount)}`
+                  ? `Turno: ${activeSession.cash_account?.name ?? 'Seleccionada'} · operador ${cash.userName} · fondo ${formatMoney(activeSession.opening_amount)}`
                   : 'Abre una caja antes de cobrar.'}
               </p>
             </div>
@@ -501,9 +517,9 @@ export function PosPage() {
           </Alert>
         ) : null}
 
-        {loading ? <Loading label="Cargando nueva venta…" /> : null}
+        {pageLoading ? <Loading label="Cargando nueva venta…" /> : null}
 
-        {!loading && accounts.length === 0 ? (
+        {!pageLoading && cash.registers.length === 0 ? (
           <Card>
             <h3>Configura una caja</h3>
             <p className="muted">Primero crea una cuenta de caja de ventas.</p>
@@ -511,24 +527,43 @@ export function PosPage() {
           </Card>
         ) : null}
 
-        {!loading && accounts.length > 0 && sessions.length === 0 ? (
+        {!pageLoading && sessions.length === 0 && occupiedRegisters.length > 0 ? (
+          <Alert tone="info">
+            {occupiedRegisters.length === 1
+              ? `${occupiedRegisters[0].name} está en uso por ${occupiedRegisters[0].operator_name ?? 'otro operador'}.`
+              : `${occupiedRegisters.length} cajas están en uso por otros operadores.`}
+            {' '}Puedes abrir otra caja disponible o recuperar el control desde Caja y fondos.
+          </Alert>
+        ) : null}
+
+        {!pageLoading && sessions.length === 0 && releasedRegisters.length > 0 ? (
+          <Alert tone="info">
+            {releasedRegisters.length === 1
+              ? `${releasedRegisters[0].name} tiene un turno liberado.`
+              : `${releasedRegisters.length} cajas tienen turnos liberados.`}
+            {' '}Toma su control desde <Link to="/app/tienda/caja">Caja y fondos</Link> para continuar operándola.
+          </Alert>
+        ) : null}
+
+        {!pageLoading && cash.registers.length > 0 && sessions.length === 0 ? (
           <Card>
             <h3>Abrir caja</h3>
+            {availableRegisters.length === 0 ? <p className="muted">No hay cajas libres en este momento.</p> : null}
             <form onSubmit={openSession} className="form-grid">
               <Field label="Cuenta" htmlFor="open-account">
                 <select id="open-account" value={openAccountId} onChange={(event) => setOpenAccountId(event.target.value)} required>
-                  {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                  {availableRegisters.map((register) => <option key={register.cash_account_id} value={register.cash_account_id}>{register.name}</option>)}
                 </select>
               </Field>
-              <Field label="Fondo inicial" htmlFor="opening-amount">
+              <Field label="Efectivo contado" htmlFor="opening-amount">
                 <input id="opening-amount" type="number" min="0" step="0.01" value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} required />
               </Field>
-              <Button type="submit" loading={submitting}>Abrir caja</Button>
+              <Button type="submit" loading={submitting} disabled={availableRegisters.length === 0}>Abrir caja</Button>
             </form>
           </Card>
         ) : null}
 
-        {!loading && sessions.length > 0 ? (
+        {!pageLoading && sessions.length > 0 ? (
           <div className="pos-grid">
             <section className="pos-products" aria-label="Productos para vender">
               <Card>
@@ -720,9 +755,10 @@ export function PosPage() {
             <aside className="pos-ticket" aria-label="Ticket actual">
               <Card>
                 <Field label="Caja de venta" htmlFor="pos-session">
-                  <select id="pos-session" value={activeSession?.id ?? ''} onChange={(event) => setSessionId(event.target.value)}>
+                  <select id="pos-session" value={activeSession?.id ?? ''} onChange={(event) => cash.selectSession(event.target.value)} disabled={cart.length > 0}>
                     {sessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name ?? 'Caja'} · abierta {new Date(session.opened_at).toLocaleString('es-SV')}</option>)}
                   </select>
+                  {cart.length > 0 ? <small>Termina o vacía el ticket antes de cambiar de turno.</small> : null}
                 </Field>
                 <div className="pos-section-heading">
                   <h3>Ticket</h3>

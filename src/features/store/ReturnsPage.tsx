@@ -4,36 +4,28 @@ import { Alert, Button, Card, Field } from '../../components/ui';
 import { formatMoney, formatQuantity, newIdempotencyKey } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
-  fetchCashSessions,
   fetchSaleByNumber,
   processSaleReturn,
 } from '../../services/commercialService';
 import { readableError } from '../../services/inventoryService';
-import type { CashSessionWithAccount, SaleDetail } from '../../types';
+import type { SaleDetail } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { StoreShell } from './StoreShell';
+import { useStoreCash } from './CashContext';
 
 export function ReturnsPage() {
   const { workspace } = useWorkspaceOutletContext();
+  const cash = useStoreCash();
+  const sessions = cash.ownSessions;
+  const activeSession = cash.activeSession;
   const [searchParams] = useSearchParams();
   const [saleNumber, setSaleNumber] = useState(searchParams.get('venta') ?? '');
   const [sale, setSale] = useState<SaleDetail | null>(null);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [sessions, setSessions] = useState<CashSessionWithAccount[]>([]);
-  const [sessionId, setSessionId] = useState('');
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const loadSessions = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
-    const rows = await fetchCashSessions(workspace.id, true);
-    setSessions(rows);
-    setSessionId((current) => current || rows[0]?.id || '');
-  }, [workspace.id]);
-
-  useEffect(() => { void loadSessions().catch((err) => setError(readableError(err))); }, [loadSessions]);
 
   const openSale = useCallback(async (number: string) => {
     setLoading(true);
@@ -94,7 +86,7 @@ export function ReturnsPage() {
       const result = await processSaleReturn({
         workspace_id: workspace.id,
         sale_id: sale.id,
-        cash_session_id: sessionId || null,
+        cash_session_id: estimatedCashRefund > 0 ? activeSession?.id ?? '' : null,
         reason,
         items: selectedItems,
         idempotency_key: newIdempotencyKey(),
@@ -157,10 +149,11 @@ export function ReturnsPage() {
                 <div><dt>Ajuste de deuda estimado</dt><dd>{formatMoney(estimatedDebtReduction)}</dd></div>
               </dl>
               <div className="form-grid">
-                <Field label="Caja para reembolso" htmlFor="refund-session"><select id="refund-session" value={sessionId} onChange={(event) => setSessionId(event.target.value)}>{sessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name ?? 'Caja'}</option>)}</select></Field>
+                <Field label="Caja para reembolso" htmlFor="refund-session"><select id="refund-session" value={activeSession?.id ?? ''} onChange={(event) => cash.selectSession(event.target.value)} disabled={sessions.length === 0}>{sessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name ?? 'Caja'}</option>)}</select></Field>
                 <Field label="Motivo" htmlFor="return-reason"><input id="return-reason" value={reason} onChange={(event) => setReason(event.target.value)} required /></Field>
               </div>
-              <Button type="submit" disabled={!hasSelection}>Registrar devolución</Button>
+              {estimatedCashRefund > 0 && !activeSession ? <Alert tone="info">Abre o toma control de un turno antes de reembolsar efectivo.</Alert> : null}
+              <Button type="submit" disabled={!hasSelection || (estimatedCashRefund > 0 && !activeSession)}>Registrar devolución</Button>
             </form>
           </Card>
         ) : null}
