@@ -44,6 +44,7 @@ import type {
   ProductInventory,
   ProductPresentation,
   RechargeCompany,
+  RegisterEbalanceMovementPayload,
   SaveRechargeCompanyPayload,
 } from '../types';
 
@@ -523,6 +524,10 @@ export async function saveRechargeCompany(payload: SaveRechargeCompanyPayload): 
   return rpc('save_recharge_company', { p_payload: payload });
 }
 
+export async function registerEbalanceMovement(payload: RegisterEbalanceMovementPayload): Promise<{ movement_id: string }> {
+  return rpc('register_ebalance_movement', { p_payload: payload });
+}
+
 async function hydrateTileProducts(workspaceId: string, tiles: ProductPosTile[]): Promise<ProductPosTile[]> {
   const client = requireSupabase();
   const productIds = [...new Set(tiles.map((tile) => tile.product_id))];
@@ -537,6 +542,7 @@ async function hydrateTileProducts(workspaceId: string, tiles: ProductPosTile[])
   const productById = new Map(((products.data ?? []) as Product[]).map((product) => [product.id, product]));
   const presentationById = new Map(((presentations.data ?? []) as ProductPresentation[]).map((presentation) => [presentation.id, presentation]));
   const stockByProduct = new Map(((inventory.data ?? []) as ProductInventory[]).map((row) => [row.product_id, Number(row.quantity)]));
+  const openStockByProduct = new Map(((inventory.data ?? []) as ProductInventory[]).map((row) => [row.product_id, Number(row.open_quantity ?? row.quantity)]));
 
   return tiles.map((tile) => {
     const product = productById.get(tile.product_id);
@@ -546,6 +552,7 @@ async function hydrateTileProducts(workspaceId: string, tiles: ProductPosTile[])
       presentations: ((presentations.data ?? []) as ProductPresentation[]).filter((item) => item.product_id === product.id),
       barcodes: ((barcodes.data ?? []) as ProductBarcode[]).filter((item) => item.product_id === product.id),
       stock: stockByProduct.get(product.id) ?? 0,
+      open_stock: openStockByProduct.get(product.id) ?? 0,
     };
     return {
       ...tile,

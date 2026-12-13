@@ -308,6 +308,7 @@ export interface SaleRefund {
 
 export interface RechargeDenomination {
   id: string;
+  presentation_id: string | null;
   amount_delivered: number;
   sale_price: number;
   status: EntityStatus;
@@ -316,6 +317,7 @@ export interface RechargeDenomination {
 
 export interface RechargePackage {
   id: string;
+  presentation_id: string | null;
   name: string;
   sale_price: number;
   description: string | null;
@@ -332,8 +334,19 @@ export interface RechargeCompany {
   pos_icon_key: string;
   pos_color_key: string;
   pos_shape: PosTileShape;
+  ebalance: number;
   denominations: RechargeDenomination[];
   packages: RechargePackage[];
+}
+
+export interface RegisterEbalanceMovementPayload {
+  workspace_id: string;
+  recharge_company_id: string;
+  kind: 'purchase' | 'bonus' | 'adjustment';
+  amount: number;
+  cost_amount?: number;
+  cash_account_id?: string;
+  reason?: string;
 }
 
 export interface SaveRechargeCompanyPayload {
@@ -350,8 +363,8 @@ export interface SaveRechargeCompanyPayload {
   pos_icon_key?: string;
   pos_color_key?: string;
   pos_shape?: PosTileShape;
-  denominations: Array<Omit<RechargeDenomination, 'id' | 'status' | 'sort_order'> & Partial<RechargeDenomination>>;
-  packages: Array<Omit<RechargePackage, 'id' | 'status' | 'sort_order' | 'description' | 'validity'> & Partial<RechargePackage>>;
+  denominations: Array<Omit<RechargeDenomination, 'id' | 'status' | 'sort_order' | 'presentation_id'> & Partial<RechargeDenomination>>;
+  packages: Array<Omit<RechargePackage, 'id' | 'status' | 'sort_order' | 'description' | 'validity' | 'presentation_id'> & Partial<RechargePackage>>;
   change_reason?: string;
   idempotency_key: string;
 }

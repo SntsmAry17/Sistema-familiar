@@ -33,6 +33,7 @@ import {
   openCashDay,
   openQuickDay,
   openVirtualShift,
+  registerEbalanceMovement,
   savePosTile,
 } from '../../services/commercialService';
 import {
@@ -47,6 +48,8 @@ import type {
   ProductPosTile,
   PosTileShape,
   RechargeCompany,
+  RechargeDenomination,
+  RechargePackage,
   SaleDetail,
   SalePaymentInput,
 } from '../../types';
@@ -110,6 +113,8 @@ export function PosPage() {
   const [rechargeModalOpen, setRechargeModalOpen] = useState(false);
   const [rechargeCompanyId, setRechargeCompanyId] = useState('');
   const [rechargeKind, setRechargeKind] = useState<'balance' | 'packages'>('balance');
+  const [ebalanceForm, setEbalanceForm] = useState({ open: false, kind: 'purchase' as 'purchase' | 'bonus' | 'adjustment', amount: '', cost: '', payCash: true, reason: '' });
+  const [ebalanceBusy, setEbalanceBusy] = useState(false);
   const [cart, setCart] = useState<PosCartLine[]>(() => loadCart(workspace.id, cash.userId, sessionCartKey));
   const [search, setSearch] = useState('');
   const [scanWaitingForSession, setScanWaitingForSession] = useState(false);
@@ -193,6 +198,84 @@ export function PosPage() {
     }
     setCart((current) => addCartLine(current, product, presentation));
   }, []);
+
+  const addRechargeOption = useCallback((company: RechargeCompany, option: RechargeDenomination | RechargePackage, kind: 'balance' | 'packages') => {
+    setError(null);
+    setNotice(null);
+    if (!option.presentation_id) {
+      setError('Esta opción aún no tiene presentación de venta; guarda la compañía de nuevo para generarla.');
+      return;
+    }
+    const optionName = kind === 'balance'
+      ? `Recarga de ${formatMoney((option as RechargeDenomination).amount_delivered)}`
+      : (option as RechargePackage).name;
+    const line: PosCartLine = {
+      key: `${company.product_id}:${option.presentation_id}`,
+      product_id: company.product_id,
+      presentation_id: option.presentation_id,
+      product_name: company.name,
+      presentation_name: optionName,
+      item_type: 'digital_service',
+      allows_fractional: false,
+      available_stock: 0,
+      conversion_factor: 1,
+      quantity: 1,
+      unit_price: option.sale_price,
+      icon_key: company.pos_icon_key,
+      color_key: company.pos_color_key,
+      shape: company.pos_shape,
+    };
+    setCart((current) => {
+      const existing = current.find((item) => item.key === line.key);
+      if (existing) {
+        return setCartQuantity(current, line.key, existing.quantity + 1);
+      }
+      return [...current, line];
+    });
+    setNotice(`${optionName} agregada al ticket.`);
+  }, []);
+
+  const submitEbalance = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const actives = rechargeCompanies.filter((item) => item.status === 'active');
+    const company = actives.find((item) => item.id === rechargeCompanyId) ?? actives[0];
+    if (!company) return;
+    const amount = Number(ebalanceForm.amount);
+    const cost = Number(ebalanceForm.cost);
+    if (!Number.isFinite(amount) || amount === 0 || (ebalanceForm.kind !== 'adjustment' && amount <= 0)) {
+      setError('Introduce un monto de saldo válido.');
+      return;
+    }
+    if (ebalanceForm.kind === 'purchase' && (!Number.isFinite(cost) || cost <= 0)) {
+      setError('Introduce el coste real de la compra de saldo.');
+      return;
+    }
+    if (ebalanceForm.kind === 'adjustment' && !ebalanceForm.reason.trim()) {
+      setError('El ajuste necesita un motivo.');
+      return;
+    }
+    setEbalanceBusy(true);
+    setError(null);
+    try {
+      await registerEbalanceMovement({
+        workspace_id: workspace.id,
+        recharge_company_id: company.id,
+        kind: ebalanceForm.kind,
+        amount,
+        cost_amount: ebalanceForm.kind === 'purchase' ? cost : undefined,
+        cash_account_id: ebalanceForm.kind === 'purchase' && ebalanceForm.payCash ? cash.sharedAccount?.id : undefined,
+        reason: ebalanceForm.reason.trim() || undefined,
+      });
+      setRechargeCompanies(await fetchRechargeCompanies(workspace.id));
+      await cash.refresh();
+      setEbalanceForm({ open: false, kind: 'purchase', amount: '', cost: '', payCash: true, reason: '' });
+      setNotice('Saldo electrónico actualizado.');
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setEbalanceBusy(false);
+    }
+  }, [cash, ebalanceForm, rechargeCompanies, rechargeCompanyId, workspace.id]);
 
   const processCode = useCallback(async (rawCode: string, allowWithoutSession = false): Promise<boolean> => {
     const code = rawCode.trim();
@@ -1006,32 +1089,68 @@ export function PosPage() {
                   <div className="recharge-company-preview">
                     <PosProductIcon icon={selectedRechargeCompany.pos_icon_key} color={selectedRechargeCompany.pos_color_key} shape={selectedRechargeCompany.pos_shape} />
                     <strong>{selectedRechargeCompany.name}</strong>
+                    <span className="muted">Saldo electrónico: {formatMoney(selectedRechargeCompany.ebalance)}</span>
+                    {canOrganizeTiles ? (
+                      <Button variant="secondary" onClick={() => setEbalanceForm((current) => ({ ...current, open: !current.open }))}>
+                        {ebalanceForm.open ? 'Ocultar' : 'Reponer saldo'}
+                      </Button>
+                    ) : null}
                   </div>
+                ) : null}
+                {selectedRechargeCompany && ebalanceForm.open ? (
+                  <form className="form-grid" onSubmit={submitEbalance}>
+                    <Field label="Tipo de movimiento" htmlFor="ebalance-kind">
+                      <select id="ebalance-kind" value={ebalanceForm.kind} onChange={(event) => setEbalanceForm((current) => ({ ...current, kind: event.target.value as typeof current.kind }))}>
+                        <option value="purchase">Compra de saldo</option>
+                        <option value="bonus">Bonificación de la operadora</option>
+                        <option value="adjustment">Ajuste (+/-)</option>
+                      </select>
+                    </Field>
+                    <Field label={ebalanceForm.kind === 'adjustment' ? 'Ajuste de saldo' : 'Saldo recibido'} htmlFor="ebalance-amount">
+                      <input id="ebalance-amount" type="number" step="0.01" value={ebalanceForm.amount} onChange={(event) => setEbalanceForm((current) => ({ ...current, amount: event.target.value }))} required />
+                    </Field>
+                    {ebalanceForm.kind === 'purchase' ? (
+                      <>
+                        <Field label="Coste real pagado" htmlFor="ebalance-cost">
+                          <input id="ebalance-cost" type="number" step="0.01" min="0.01" value={ebalanceForm.cost} onChange={(event) => setEbalanceForm((current) => ({ ...current, cost: event.target.value }))} required />
+                        </Field>
+                        <label className="checkbox-field">
+                          <input type="checkbox" checked={ebalanceForm.payCash} onChange={(event) => setEbalanceForm((current) => ({ ...current, payCash: event.target.checked }))} disabled={!cash.sharedAccount} />
+                          Pagar desde el efectivo general{cash.sharedAccount ? ` (${formatMoney(cash.sharedAccount.current_balance)})` : ''}
+                        </label>
+                      </>
+                    ) : null}
+                    <Field label="Motivo" htmlFor="ebalance-reason">
+                      <input id="ebalance-reason" value={ebalanceForm.reason} onChange={(event) => setEbalanceForm((current) => ({ ...current, reason: event.target.value }))} placeholder={ebalanceForm.kind === 'adjustment' ? 'Obligatorio' : 'Opcional'} />
+                    </Field>
+                    <div className="button-row">
+                      <Button type="submit" disabled={ebalanceBusy}>{ebalanceBusy ? 'Guardando…' : 'Registrar movimiento'}</Button>
+                    </div>
+                  </form>
                 ) : null}
                 {rechargeKind === 'balance' ? (
                   <div className="recharge-option-grid">
                     {activeRechargeDenominations.map((option) => (
-                      <article key={option.id} className="recharge-option-card">
+                      <button key={option.id} type="button" className="recharge-option-card" onClick={() => selectedRechargeCompany && addRechargeOption(selectedRechargeCompany, option, 'balance')}>
                         <strong>Recarga de {formatMoney(option.amount_delivered)}</strong>
-                        <span>El cliente paga {formatMoney(option.amount_delivered)}</span>
-                      </article>
+                        <span>El cliente paga {formatMoney(option.sale_price)}</span>
+                      </button>
                     ))}
                     {activeRechargeDenominations.length === 0 ? <p className="muted">No hay opciones activas de saldo.</p> : null}
                   </div>
                 ) : (
                   <div className="recharge-option-grid">
                     {activeRechargePackages.map((option) => (
-                      <article key={option.id} className="recharge-option-card">
+                      <button key={option.id} type="button" className="recharge-option-card" onClick={() => selectedRechargeCompany && addRechargeOption(selectedRechargeCompany, option, 'packages')}>
                         <strong>{option.name}</strong>
                         <span>{formatMoney(option.sale_price)}</span>
                         {option.validity ? <small>Vigencia: {option.validity}</small> : null}
                         {option.description ? <small>{option.description}</small> : null}
-                      </article>
+                      </button>
                     ))}
                     {activeRechargePackages.length === 0 ? <p className="muted">No hay paquetes activos.</p> : null}
                   </div>
                 )}
-                <p className="muted">La venta real permanece deshabilitada hasta implementar fondos de saldo electrónico, costes, proveedores y confirmación del servicio.</p>
               </>
             )}
           </section>

@@ -24,6 +24,7 @@ const presentation: ProductPresentation = {
   is_for_sale: true,
   is_for_purchase: true,
   is_primary: true,
+  is_closed_package: false,
   status: 'active',
   created_at: '',
   updated_at: '',
@@ -36,6 +37,7 @@ const pack: ProductPresentation = {
   conversion_factor: 12,
   sale_price: 27,
   is_primary: false,
+  is_closed_package: false,
 };
 
 const product: CatalogProduct = {
@@ -61,6 +63,7 @@ const product: CatalogProduct = {
   updated_at: '',
   presentations: [presentation, pack],
   barcodes: [],
+  open_stock: 100,
   stock: 10,
 };
 

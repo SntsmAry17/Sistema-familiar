@@ -289,6 +289,7 @@ export function ProductFormPage() {
           is_for_sale: true,
           is_for_purchase: true,
           is_primary: presentation.primary,
+          is_closed_package: false,
           status: 'active',
           created_at: '',
           updated_at: '',
