@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Field, Loading } from '../../components/ui';
 import { canManageInventory, formatMoney, newIdempotencyKey, presentationCost } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { fetchAllPosTiles, savePosTile, updateProductVisual } from '../../services/commercialService';
+import { fetchAllPosTiles, fetchRechargeCompanies, savePosTile, saveRechargeCompany, updateProductVisual } from '../../services/commercialService';
 import {
   fetchCategories,
   fetchProductDetail,
@@ -19,6 +19,23 @@ import { PosProductIcon } from './PosProductIcon';
 import { StoreShell } from './StoreShell';
 
 type ProductKind = 'normal' | 'grain' | 'service';
+type ServiceMode = 'general' | 'recharge';
+
+interface RechargeDenominationForm {
+  id?: string;
+  amount: string;
+  price: string;
+  enabled: boolean;
+}
+
+interface RechargePackageForm {
+  id?: string;
+  name: string;
+  price: string;
+  description: string;
+  validity: string;
+  enabled: boolean;
+}
 
 interface PresentationForm {
   id?: string;
@@ -104,6 +121,10 @@ export function ProductFormPage() {
   const canManage = canManageInventory(role);
 
   const [kind, setKind] = useState<ProductKind>('normal');
+  const [serviceMode, setServiceMode] = useState<ServiceMode>('general');
+  const [rechargeCompanyId, setRechargeCompanyId] = useState<string | undefined>();
+  const [rechargeDenominations, setRechargeDenominations] = useState<RechargeDenominationForm[]>([]);
+  const [rechargePackages, setRechargePackages] = useState<RechargePackageForm[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveOperation, setSaveOperation] = useState({ key: newIdempotencyKey(), fingerprint: '' });
@@ -148,7 +169,8 @@ export function ProductFormPage() {
       fetchUnits(workspace.id),
       id ? fetchProductDetail(workspace.id, id, canManage) : Promise.resolve(null),
       id ? fetchAllPosTiles(workspace.id) : Promise.resolve([]),
-    ]).then(([categoryRows, unitRows, detail, tileRows]) => {
+      id ? fetchRechargeCompanies(workspace.id).catch(() => []) : Promise.resolve([]),
+    ]).then(([categoryRows, unitRows, detail, tileRows, rechargeRows]) => {
       if (!active) return;
       setCategories(categoryRows);
       setUnits(unitRows);
@@ -176,6 +198,23 @@ export function ProductFormPage() {
         setTile(tileFromRow(productTile));
 
         if (nextKind === 'service') {
+          const rechargeCompany = rechargeRows.find((company) => company.product_id === detail.id);
+          setRechargeCompanyId(rechargeCompany?.id);
+          setServiceMode(rechargeCompany ? 'recharge' : 'general');
+          setRechargeDenominations((rechargeCompany?.denominations ?? []).map((option) => ({
+            id: option.id,
+            amount: String(option.amount_delivered),
+            price: String(option.sale_price),
+            enabled: option.status === 'active',
+          })));
+          setRechargePackages((rechargeCompany?.packages ?? []).map((option) => ({
+            id: option.id,
+            name: option.name,
+            price: String(option.sale_price),
+            description: option.description ?? '',
+            validity: option.validity ?? '',
+            enabled: option.status === 'active',
+          })));
           setUnitPresentationId(primary?.id);
           setUnitPresentationName(primary?.name ?? 'Servicio');
           setSalePrice(primary?.sale_price == null ? '' : String(primary.sale_price));
@@ -277,6 +316,7 @@ export function ProductFormPage() {
       setPresentations(grainPresentations(sackWeight));
     } else {
       setUnitPresentationName('Servicio');
+      setServiceMode('recharge');
     }
   };
 
@@ -372,6 +412,73 @@ export function ProductFormPage() {
     setError(null);
     if (!categoryId) {
       setError('Selecciona una categoría.');
+      return;
+    }
+    if (kind === 'service' && serviceMode === 'recharge') {
+      if (rechargeDenominations.length + rechargePackages.length === 0) {
+        setError('Agrega al menos una opción de saldo o un paquete.');
+        return;
+      }
+      if (rechargeDenominations.some((option) => !option.amount.trim() || !option.price.trim() || !Number.isFinite(Number(option.amount)) || Number(option.amount) <= 0 || !Number.isFinite(Number(option.price)) || Number(option.price) < 0)) {
+        setError('Completa el monto entregado y el precio de venta en todas las opciones de saldo.');
+        return;
+      }
+      if (rechargePackages.some((option) => !option.name.trim() || !option.price.trim() || !Number.isFinite(Number(option.price)) || Number(option.price) < 0)) {
+        setError('Completa el nombre y el precio de venta en todos los paquetes.');
+        return;
+      }
+
+      const rechargePayload = {
+        id: rechargeCompanyId,
+        product_id: product?.id ?? id,
+        workspace_id: workspace.id,
+        category_id: categoryId,
+        sku: sku.trim() || undefined,
+        name: name.trim(),
+        description: description.trim() || undefined,
+        brand: brand.trim() || undefined,
+        aliases: aliases.split(',').map((alias) => alias.trim()).filter(Boolean),
+        status,
+        pos_icon_key: tile.icon,
+        pos_color_key: tile.color,
+        pos_shape: tile.shape,
+        denominations: rechargeDenominations.map((option, index) => ({
+          id: option.id,
+          amount_delivered: Number(option.amount),
+          sale_price: Number(option.price),
+          status: (option.enabled ? 'active' : 'inactive') as EntityStatus,
+          sort_order: index,
+        })),
+        packages: rechargePackages.map((option, index) => ({
+          id: option.id,
+          name: option.name.trim(),
+          sale_price: Number(option.price),
+          description: option.description.trim() || null,
+          validity: option.validity.trim() || null,
+          status: (option.enabled ? 'active' : 'inactive') as EntityStatus,
+          sort_order: index,
+        })),
+        change_reason: editing ? 'Actualización de recargas' : 'Configuración inicial de recargas',
+        idempotency_key: '',
+      };
+      const fingerprint = JSON.stringify({ ...rechargePayload, idempotency_key: undefined });
+      let operationKey = saveOperation.key;
+      if (saveOperation.fingerprint !== fingerprint) {
+        operationKey = newIdempotencyKey();
+        setSaveOperation({ key: operationKey, fingerprint });
+      }
+      rechargePayload.idempotency_key = operationKey;
+
+      setSaving(true);
+      try {
+        await saveRechargeCompany(rechargePayload);
+        navigate('/app/tienda/catalogo', {
+          state: { notice: editing ? 'Compañía de recargas actualizada correctamente.' : 'Compañía de recargas registrada correctamente.' },
+        });
+      } catch (err) {
+        setError(readableError(err));
+        setSaving(false);
+      }
       return;
     }
     if (kind !== 'service' && !unitId) {
@@ -559,7 +666,7 @@ export function ProductFormPage() {
             <section className="card form-section-flat">
               <h3>Datos principales</h3>
               <div className="form-grid">
-                <Field label={kind === 'service' ? 'Nombre del servicio' : 'Nombre del producto'} htmlFor="product-name"><input id="product-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
+                <Field label={kind === 'service' ? (serviceMode === 'recharge' ? 'Nombre de la compañía' : 'Nombre del servicio') : 'Nombre del producto'} htmlFor="product-name"><input id="product-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
                 <div className="category-picker">
                   <Field label="Categoría" htmlFor="product-category"><select id="product-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
                   <Button type="button" variant="secondary" onClick={() => setCategoryFormOpen((value) => !value)}>Nueva categoría</Button>
@@ -580,12 +687,66 @@ export function ProductFormPage() {
                 ) : null}
                 {kind === 'service' ? (
                   <>
-                    <Field label="Precio del servicio" htmlFor="service-price"><input id="service-price" type="number" min="0" step="0.01" value={salePrice} onChange={(event) => setSalePrice(event.target.value)} required /></Field>
-                    <Field label="Código opcional" htmlFor="service-barcode"><input id="service-barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} /></Field>
+                    <Field label="Tipo de servicio digital" htmlFor="service-mode">
+                      <select id="service-mode" value={serviceMode} disabled={Boolean(rechargeCompanyId)} onChange={(event) => setServiceMode(event.target.value as ServiceMode)}>
+                        <option value="recharge">Compañía de recargas telefónicas</option>
+                        <option value="general">Servicio digital simple</option>
+                      </select>
+                    </Field>
+                    {serviceMode === 'general' ? (
+                      <>
+                        <Field label="Precio del servicio" htmlFor="service-price"><input id="service-price" type="number" min="0" step="0.01" value={salePrice} onChange={(event) => setSalePrice(event.target.value)} required /></Field>
+                        <Field label="Código opcional" htmlFor="service-barcode"><input id="service-barcode" value={barcode} onChange={(event) => setBarcode(event.target.value)} /></Field>
+                      </>
+                    ) : null}
                   </>
                 ) : null}
               </div>
             </section>
+
+            {kind === 'service' && serviceMode === 'recharge' ? (
+              <>
+                <section className="card form-section-flat">
+                  <div className="pos-section-heading">
+                    <div><h3>Recargas de saldo</h3><p className="muted">Montos y precios preestablecidos; no se usan montos libres.</p></div>
+                    <Button type="button" variant="secondary" onClick={() => setRechargeDenominations((current) => [...current, { amount: '', price: '', enabled: true }])}>Añadir opción</Button>
+                  </div>
+                  {rechargeDenominations.length ? (
+                    <div className="presentation-table"><table><thead><tr><th>Activa</th><th>Saldo entregado</th><th>Precio de venta</th><th /></tr></thead><tbody>
+                      {rechargeDenominations.map((option, index) => (
+                        <tr key={option.id ?? index}>
+                          <td><input aria-label="Opción de saldo activa" type="checkbox" checked={option.enabled} onChange={(event) => setRechargeDenominations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} /></td>
+                          <td><input type="number" min="0.01" step="0.01" value={option.amount} onChange={(event) => setRechargeDenominations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: event.target.value } : item))} /></td>
+                          <td><input type="number" min="0" step="0.01" value={option.price} onChange={(event) => setRechargeDenominations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} /></td>
+                          <td>{!option.id ? <button type="button" className="button button-ghost button-small" onClick={() => setRechargeDenominations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button> : <span className="muted">{option.enabled ? 'Editable' : 'Inactiva'}</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody></table></div>
+                  ) : <p className="muted">Agrega las denominaciones que el establecimiento puede vender.</p>}
+                </section>
+
+                <section className="card form-section-flat">
+                  <div className="pos-section-heading">
+                    <div><h3>Paquetes disponibles</h3><p className="muted">Configura nombre, precio, descripción y vigencia de cada paquete.</p></div>
+                    <Button type="button" variant="secondary" onClick={() => setRechargePackages((current) => [...current, { name: '', price: '', description: '', validity: '', enabled: true }])}>Añadir paquete</Button>
+                  </div>
+                  {rechargePackages.length ? (
+                    <div className="presentation-table"><table><thead><tr><th>Activo</th><th>Nombre</th><th>Precio</th><th>Descripción</th><th>Vigencia</th><th /></tr></thead><tbody>
+                      {rechargePackages.map((option, index) => (
+                        <tr key={option.id ?? index}>
+                          <td><input aria-label="Paquete activo" type="checkbox" checked={option.enabled} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} /></td>
+                          <td><input value={option.name} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} placeholder="Datos + minutos" /></td>
+                          <td><input type="number" min="0" step="0.01" value={option.price} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} /></td>
+                          <td><input value={option.description} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Opcional" /></td>
+                          <td><input value={option.validity} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, validity: event.target.value } : item))} placeholder="Ej. 7 días" /></td>
+                          <td>{!option.id ? <button type="button" className="button button-ghost button-small" onClick={() => setRechargePackages((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button> : <span className="muted">{option.enabled ? 'Editable' : 'Inactivo'}</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody></table></div>
+                  ) : <p className="muted">Agrega paquetes si la compañía los ofrece.</p>}
+                </section>
+              </>
+            ) : null}
 
             {kind === 'normal' ? (
               <section className="card form-section-flat">
@@ -644,7 +805,9 @@ export function ProductFormPage() {
               <h3>Apariencia en Nueva venta</h3>
               <div className="tile-config-grid">
                 <div>
-                  <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => setTile((current) => ({ ...current, enabled: event.target.checked }))} /> Mostrar como tarjeta rápida</label>
+                  {kind === 'service' && serviceMode === 'recharge' ? (
+                    <p className="muted">Esta apariencia se usará dentro de la tarjeta fija “Recargas”; no crea tarjetas individuales.</p>
+                  ) : <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => setTile((current) => ({ ...current, enabled: event.target.checked }))} /> Mostrar como tarjeta rápida</label>}
                   <div className="form-grid">
                     <Field label="Nombre corto opcional" htmlFor="tile-name"><input id="tile-name" value={tile.shortName} onChange={(event) => setTile((current) => ({ ...current, shortName: event.target.value }))} placeholder={name || 'Producto'} /></Field>
                     <Field label="Color" htmlFor="tile-color"><select id="tile-color" value={tile.color} onChange={(event) => setTile((current) => ({ ...current, color: event.target.value }))}>{COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
