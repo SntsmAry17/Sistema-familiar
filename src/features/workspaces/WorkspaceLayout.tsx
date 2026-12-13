@@ -22,7 +22,7 @@ export function WorkspaceLayout({
 
   return (
     <div className={`workspace-shell workspace-shell-${workspace.type}`}>
-      <header className="workspace-header">
+      {workspace.type !== 'store' ? <header className="workspace-header">
         <div className="workspace-title">
           <WorkspaceIcon type={workspace.type} size={24} />
           <div>
@@ -40,7 +40,7 @@ export function WorkspaceLayout({
             Salir
           </button>
         </div>
-      </header>
+      </header> : null}
       <main className="workspace-main">{children}</main>
     </div>
   );

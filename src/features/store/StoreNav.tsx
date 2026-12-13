@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import {
+  Bell,
   Boxes,
   ChevronDown,
   ClipboardList,
   History,
+  LogOut,
   LayoutDashboard,
   ListTodo,
   PanelLeftClose,
@@ -15,12 +17,16 @@ import {
   ShoppingCart,
   Store,
   Tags,
+  UserRound,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { canManageInventory } from '../../lib/inventory';
 import { canManageCash } from '../../lib/pos';
-import type { WorkspaceRole } from '../../types';
+import type { Workspace, WorkspaceRole } from '../../types';
+import { appName } from '../../lib/config';
+import { getWorkspaceRoleLabel } from '../../lib/labels';
+import { useAuth } from '../auth/AuthContext';
 import { useStoreScanner } from './ScannerContext';
 
 type IconComponent = LucideIcon;
@@ -77,8 +83,9 @@ function storedGroups(): Record<string, boolean> {
   }
 }
 
-export function StoreNav({ role }: { role: WorkspaceRole }) {
+export function StoreNav({ role, workspace }: { role: WorkspaceRole; workspace: Workspace }) {
   const scanner = useStoreScanner();
+  const { profile, user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem('store-nav-collapsed') === 'true');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(storedGroups);
@@ -129,7 +136,15 @@ export function StoreNav({ role }: { role: WorkspaceRole }) {
       </button>
       <aside className={`store-sidebar ${effectiveCollapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-open' : ''}`}>
         <div className="store-sidebar-header">
-          <div className="store-brand-mark"><Store size={20} aria-hidden />{!effectiveCollapsed ? <strong>Tienda</strong> : null}</div>
+          <div className="store-brand-mark">
+            <Store size={20} aria-hidden />
+            {!effectiveCollapsed ? (
+              <div>
+                <strong>{appName}</strong>
+                <span>{workspace.name}</span>
+              </div>
+            ) : null}
+          </div>
           <button type="button" className="store-collapse" onClick={() => setCollapsed((value) => !value)} title={effectiveCollapsed ? 'Expandir menú' : 'Contraer menú'}>
             {effectiveCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
@@ -174,8 +189,13 @@ export function StoreNav({ role }: { role: WorkspaceRole }) {
             );
           })}
         </nav>
-        <div className="scanner-panel">
-          <label className="scanner-toggle" title="Captura global del escáner">
+        <div className="store-sidebar-footer">
+          <NavLink className="store-footer-link" to="/app/tienda/agenda" title="Pendientes" onClick={() => setMobileOpen(false)}>
+            <Bell size={17} aria-hidden />
+            <span>Pendientes</span>
+          </NavLink>
+          <div className="scanner-panel">
+            <label className="scanner-toggle" title="Captura global del escáner">
             <input
               type="checkbox"
               checked={scanner.enabled}
@@ -204,6 +224,23 @@ export function StoreNav({ role }: { role: WorkspaceRole }) {
               </label>
             </details>
           ) : null}
+          </div>
+          <details className="store-profile">
+            <summary title={profile?.display_name ?? user?.email ?? 'Perfil'} onClick={() => { if (effectiveCollapsed) setCollapsed(false); }}>
+              <UserRound size={17} aria-hidden />
+              <span>{profile?.display_name ?? user?.email ?? 'Perfil'}</span>
+            </summary>
+            {!effectiveCollapsed ? (
+              <div className="store-profile-menu">
+                <p className="store-profile-name">{profile?.display_name ?? user?.email ?? 'Perfil'}</p>
+                <p className="store-profile-role">{getWorkspaceRoleLabel(role)}</p>
+                <Link to="/app" onClick={() => setMobileOpen(false)}>Cambiar de espacio</Link>
+                <button type="button" onClick={() => void signOut()}>
+                  <LogOut size={15} aria-hidden /> Salir
+                </button>
+              </div>
+            ) : null}
+          </details>
         </div>
       </aside>
       {mobileOpen ? <button type="button" className="store-nav-backdrop" aria-label="Cerrar menú" onClick={() => setMobileOpen(false)} /> : null}

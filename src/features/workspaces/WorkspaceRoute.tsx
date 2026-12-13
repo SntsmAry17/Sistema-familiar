@@ -32,7 +32,7 @@ export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
     <WorkspaceLayout workspace={workspace} role={membership.role}>
       {type === 'store' ? (
         <div className="store-layout">
-          <StoreNav role={membership.role} />
+          <StoreNav role={membership.role} workspace={workspace} />
           <div className="store-content">
             <Outlet context={outletContext} />
           </div>
