@@ -28,6 +28,7 @@ import {
   saveCustomer,
   fetchSaleDetail,
   fetchTileSaleFrequencies,
+  fetchRechargeCompanies,
   openCashSession,
   savePosTile,
 } from '../../services/commercialService';
@@ -41,6 +42,7 @@ import type {
   Customer,
   ProductPosTile,
   PosTileShape,
+  RechargeCompany,
   SaleDetail,
   SalePaymentInput,
 } from '../../types';
@@ -100,9 +102,12 @@ export function PosPage() {
   });
   const [saleFrequencies, setSaleFrequencies] = useState<Record<string, number>>({});
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [rechargeCompanies, setRechargeCompanies] = useState<RechargeCompany[]>([]);
+  const [rechargeModalOpen, setRechargeModalOpen] = useState(false);
+  const [rechargeCompanyId, setRechargeCompanyId] = useState('');
+  const [rechargeKind, setRechargeKind] = useState<'balance' | 'packages'>('balance');
   const [cart, setCart] = useState<PosCartLine[]>(() => loadCart(workspace.id, cash.userId, sessionCartKey));
   const [search, setSearch] = useState('');
-  const [barcode, setBarcode] = useState('');
   const [scanWaitingForSession, setScanWaitingForSession] = useState(false);
   const [results, setResults] = useState<ProductPosTile['product'][]>([]);
   const [cashReceived, setCashReceived] = useState('');
@@ -131,15 +136,17 @@ export function PosPage() {
     }
     setLoading(true);
     try {
-      const [tileRows, customerRows, frequencies] = await Promise.all([
+      const [tileRows, customerRows, frequencies, rechargeRows] = await Promise.all([
         fetchAllPosTiles(workspace.id),
         fetchCustomers(workspace.id),
         fetchTileSaleFrequencies(workspace.id).catch(() => ({})),
+        fetchRechargeCompanies(workspace.id).catch(() => []),
       ]);
       setTiles(tileRows);
       setTileDrafts(tileRows.filter((tile) => !isBulkTile(tile)));
       setCustomers(customerRows);
       setSaleFrequencies(frequencies);
+      setRechargeCompanies(rechargeRows);
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -185,7 +192,7 @@ export function PosPage() {
     const code = rawCode.trim();
     if (!code) return false;
     if (sessions.length === 0 && !allowWithoutSession) {
-      setBarcode(code);
+      setSearch(code);
       setScanWaitingForSession(true);
       setUnknownCode(null);
       setError(null);
@@ -202,7 +209,7 @@ export function PosPage() {
         return false;
       }
       addProduct(result.product, result.presentation?.id ?? null);
-      setBarcode('');
+      setSearch('');
       setUnknownCode(null);
       return true;
     } catch (err) {
@@ -219,10 +226,10 @@ export function PosPage() {
   }, [scanner, processCode]);
 
   useEffect(() => {
-    if (!scanWaitingForSession || sessions.length === 0 || !barcode.trim()) return;
+    if (!scanWaitingForSession || sessions.length === 0 || !search.trim()) return;
     setScanWaitingForSession(false);
-    void processCode(barcode);
-  }, [barcode, processCode, scanWaitingForSession, sessions.length]);
+    void processCode(search);
+  }, [processCode, scanWaitingForSession, search, sessions.length]);
 
   const searchProducts = async (term = search) => {
     setSearching(true);
@@ -318,6 +325,10 @@ export function PosPage() {
   const bulkOptions = selectedBulkTile?.product?.presentations
     .filter((presentation) => presentation.status === 'active' && presentation.is_for_sale && presentation.sale_price !== null)
     .sort((a, b) => a.conversion_factor - b.conversion_factor) ?? [];
+  const activeRechargeCompanies = rechargeCompanies.filter((company) => company.status === 'active');
+  const selectedRechargeCompany = activeRechargeCompanies.find((company) => company.id === rechargeCompanyId) ?? activeRechargeCompanies[0];
+  const activeRechargeDenominations = selectedRechargeCompany?.denominations.filter((option) => option.status === 'active') ?? [];
+  const activeRechargePackages = selectedRechargeCompany?.packages.filter((option) => option.status === 'active') ?? [];
   const canOrganizeTiles = role === 'store_admin' || role === 'store_manager';
   const pageLoading = loading || cash.loading;
 
@@ -327,7 +338,6 @@ export function PosPage() {
     setConfirmationOpen(true);
     setCart([]);
     setSearch('');
-    setBarcode('');
     setCashReceived('');
     setCheckoutOpen(false);
     setCreditMode(false);
@@ -488,23 +498,20 @@ export function PosPage() {
   return (
     <StoreShell>
       <div className="pos-page" data-sale-workspace={workspace.id} data-scanner-dirty="false">
-        <Card className="pos-header-card">
-          <header className="page-heading">
-            <div>
-              <p className="eyebrow">Punto de venta</p>
-              <h2>Nueva venta</h2>
-              <p className="muted">
-                {activeSession
-                  ? `Turno: ${activeSession.cash_account?.name ?? 'Seleccionada'} · operador ${cash.userName} · fondo ${formatMoney(activeSession.opening_amount)}`
-                  : 'Abre una caja antes de cobrar.'}
-              </p>
-            </div>
-            <div className="button-row">
-              <span className="badge">Escáner: {scanner.enabled ? 'activo' : 'inactivo'}</span>
-              <Link className="button button-secondary" to="/app/tienda/ventas">Ventas</Link>
-            </div>
-          </header>
-        </Card>
+        <div className="pos-status-bar">
+          <div>
+            <span className="eyebrow">Nueva venta</span>
+            <strong>{activeSession?.cash_account?.name ?? 'Sin caja activa'}</strong>
+          </div>
+          {sessions.length > 1 ? (
+            <select aria-label="Caja activa" value={activeSession?.id ?? ''} onChange={(event) => cash.selectSession(event.target.value)} disabled={cart.length > 0}>
+              {sessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name ?? 'Caja'} · abierta {new Date(session.opened_at).toLocaleTimeString('es-SV')}</option>)}
+            </select>
+          ) : null}
+          <span className={`badge ${activeSession ? 'stock-available' : 'stock-low'}`}>{activeSession ? 'Turno abierto' : 'Sin turno'}</span>
+          <span className="badge">Escáner: {scanner.enabled ? 'activo' : 'inactivo'}</span>
+          <Link className="button button-secondary button-small" to="/app/tienda/caja">Administrar caja</Link>
+        </div>
 
         {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para registrar ventas.</Alert> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
@@ -572,7 +579,7 @@ export function PosPage() {
                     ref={searchInputRef}
                     autoFocus
                     aria-label="Buscar producto para vender"
-                    placeholder="Nombre, alias, marca o código"
+                    placeholder="Nombre, alias, marca o código interno/barras"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     onKeyDown={(event) => {
@@ -584,16 +591,6 @@ export function PosPage() {
                   />
                   <VoiceSearchButton onResult={(text) => { setSearch(text); void searchProducts(text); }} />
                   <Button variant="secondary" loading={searching} onClick={() => void searchProducts()}>Buscar</Button>
-                </div>
-                <div className="search-row scanner-row">
-                  <input
-                    aria-label="Código de barras de venta"
-                    placeholder="Escanea o escribe un código y presiona Enter"
-                    value={barcode}
-                    onChange={(event) => setBarcode(event.target.value)}
-                    onKeyDown={(event) => { if (event.key === 'Enter') void processCode(barcode); }}
-                  />
-                  <Button variant="secondary" onClick={() => void processCode(barcode)}>Agregar código</Button>
                 </div>
               </Card>
 
@@ -616,11 +613,11 @@ export function PosPage() {
                       </button>
                     );
                   })}
-                  <button type="button" className="pos-product-card pos-fixed-card is-pending" disabled aria-label="Recargas telefónicas pendientes">
+                  <button type="button" className="pos-product-card pos-fixed-card" aria-label="Consultar recargas telefónicas" onClick={() => { setRechargeCompanyId(activeRechargeCompanies[0]?.id ?? ''); setRechargeKind('balance'); setRechargeModalOpen(true); }}>
                     <PosProductIcon icon="service" color="blue" shape="rounded" />
                     <strong>Recargas</strong>
-                    <span>Próximamente</span>
-                    <small>Saldo y proveedores pendientes</small>
+                    <span>{activeRechargeCompanies.length ? `${activeRechargeCompanies.length} compañía${activeRechargeCompanies.length === 1 ? '' : 's'}` : 'Sin compañías'}</span>
+                    <small>Saldo y paquetes</small>
                   </button>
                 </div>
                 {selectedBulkTile?.product ? (
@@ -754,12 +751,6 @@ export function PosPage() {
 
             <aside className="pos-ticket" aria-label="Ticket actual">
               <Card>
-                <Field label="Caja de venta" htmlFor="pos-session">
-                  <select id="pos-session" value={activeSession?.id ?? ''} onChange={(event) => cash.selectSession(event.target.value)} disabled={cart.length > 0}>
-                    {sessions.map((session) => <option key={session.id} value={session.id}>{session.cash_account?.name ?? 'Caja'} · abierta {new Date(session.opened_at).toLocaleString('es-SV')}</option>)}
-                  </select>
-                  {cart.length > 0 ? <small>Termina o vacía el ticket antes de cambiar de turno.</small> : null}
-                </Field>
                 <div className="pos-section-heading">
                   <h3>Ticket</h3>
                   <Button variant="ghost" disabled={cart.length === 0} onClick={() => setCart([])}>Vaciar</Button>
@@ -809,6 +800,67 @@ export function PosPage() {
         ) : null}
       </div>
 
+      {rechargeModalOpen ? (
+        <div className="modal-backdrop checkout-backdrop" role="dialog" aria-modal="true" aria-label="Recargas telefónicas">
+          <section className="modal-card recharge-modal">
+            <div className="pos-section-heading">
+              <div>
+                <p className="eyebrow">Recargas telefónicas</p>
+                <h2>Opciones configuradas</h2>
+              </div>
+              <Button variant="ghost" onClick={() => setRechargeModalOpen(false)}>Cerrar</Button>
+            </div>
+            {activeRechargeCompanies.length === 0 ? (
+              <Alert tone="info">No hay compañías registradas. Configúralas desde Catálogo → Nuevo producto → Servicio digital.</Alert>
+            ) : (
+              <>
+                <div className="form-grid">
+                  <Field label="Compañía" htmlFor="recharge-company">
+                    <select id="recharge-company" value={selectedRechargeCompany?.id ?? ''} onChange={(event) => setRechargeCompanyId(event.target.value)}>
+                      {activeRechargeCompanies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
+                    </select>
+                  </Field>
+                  <div className="recharge-tabs" role="tablist" aria-label="Tipo de recarga">
+                    <button type="button" className={rechargeKind === 'balance' ? 'is-active' : ''} onClick={() => setRechargeKind('balance')}>Saldo</button>
+                    <button type="button" className={rechargeKind === 'packages' ? 'is-active' : ''} onClick={() => setRechargeKind('packages')}>Paquetes</button>
+                  </div>
+                </div>
+                {selectedRechargeCompany ? (
+                  <div className="recharge-company-preview">
+                    <PosProductIcon icon={selectedRechargeCompany.pos_icon_key} color={selectedRechargeCompany.pos_color_key} shape={selectedRechargeCompany.pos_shape} />
+                    <strong>{selectedRechargeCompany.name}</strong>
+                  </div>
+                ) : null}
+                {rechargeKind === 'balance' ? (
+                  <div className="recharge-option-grid">
+                    {activeRechargeDenominations.map((option) => (
+                      <article key={option.id} className="recharge-option-card">
+                        <strong>{formatMoney(option.amount_delivered)} de saldo</strong>
+                        <span>Precio {formatMoney(option.sale_price)}</span>
+                      </article>
+                    ))}
+                    {activeRechargeDenominations.length === 0 ? <p className="muted">No hay opciones activas de saldo.</p> : null}
+                  </div>
+                ) : (
+                  <div className="recharge-option-grid">
+                    {activeRechargePackages.map((option) => (
+                      <article key={option.id} className="recharge-option-card">
+                        <strong>{option.name}</strong>
+                        <span>{formatMoney(option.sale_price)}</span>
+                        {option.validity ? <small>Vigencia: {option.validity}</small> : null}
+                        {option.description ? <small>{option.description}</small> : null}
+                      </article>
+                    ))}
+                    {activeRechargePackages.length === 0 ? <p className="muted">No hay paquetes activos.</p> : null}
+                  </div>
+                )}
+                <p className="muted">La venta real permanece deshabilitada hasta implementar fondos de saldo electrónico, costes, proveedores y confirmación del servicio.</p>
+              </>
+            )}
+          </section>
+        </div>
+      ) : null}
+
       {checkoutOpen ? (
         <div className="modal-backdrop checkout-backdrop" role="dialog" aria-modal="true" aria-label="Cobro en efectivo">
           <section className="modal-card pos-checkout-modal">
@@ -817,45 +869,61 @@ export function PosPage() {
                 <p className="eyebrow">Cobro en efectivo</p>
                 <h2>{formatMoney(total)}</h2>
               </div>
-              <Button variant="ghost" onClick={() => setCheckoutOpen(false)}>Cancelar</Button>
+              <Button variant="ghost" onClick={() => setCheckoutOpen(false)}>Volver al ticket</Button>
             </div>
-            <dl className="checkout-total"><div><dt>Total a pagar</dt><dd>{formatMoney(total)}</dd></div></dl>
-            <div className="suggestion-row" aria-label="Importes sugeridos">
-              {cashSuggestions(total).map((amount) => <button key={amount} type="button" className="button button-secondary" onClick={() => setCashReceived(amount.toFixed(2))}>{formatMoney(amount)}</button>)}
-              <button type="button" className="button button-secondary" onClick={() => setCashReceived(total.toFixed(2))}>Pago exacto</button>
-            </div>
-            <Field label="Efectivo recibido" htmlFor="cash-received">
-              <input id="cash-received" className="money-input" type="number" min="0" step="0.01" inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} onWheel={(event) => event.currentTarget.blur()} />
-            </Field>
-            <dl className="checkout-total">
-              <div><dt>Cambio a entregar</dt><dd>{formatMoney(summary.change)}</dd></div>
-              <div><dt>Saldo pendiente</dt><dd>{formatMoney(summary.balance)}</dd></div>
-            </dl>
-            {!creditMode ? <Button variant="secondary" onClick={() => setCreditMode(true)}>Fiado o pago parcial</Button> : null}
-            {creditMode ? (
-              <section className="filter-panel">
-                <div className="pos-section-heading">
-                  <p className="muted">Registra solo lo cobrado ahora; el resto quedará como saldo pendiente.</p>
-                  <Button type="button" variant="ghost" onClick={() => setCashReceived('0')}>Sin pago inicial</Button>
+            <div className="checkout-grid">
+              <section className="checkout-summary" aria-label="Resumen del ticket">
+                <h3>Ticket actual</h3>
+                <div className="checkout-lines">
+                  {cart.map((line) => (
+                    <div key={line.key} className="checkout-line">
+                      <span>{line.product_name} · {line.presentation_name}</span>
+                      <strong>{formatQuantity(line.quantity)} × {formatMoney(line.unit_price)}</strong>
+                    </div>
+                  ))}
                 </div>
-                <Field label="Cliente con saldo pendiente" htmlFor="sale-customer">
-                  <select id="sale-customer" value={customerId} onChange={(event) => { setCustomerId(event.target.value); if (event.target.value) setNewCustomerName(''); }}>
-                    <option value="">Seleccionar cliente</option>
-                    {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-                  </select>
-                </Field>
-                <Field label="Crear cliente rápidamente" htmlFor="new-customer">
-                  <input id="new-customer" value={newCustomerName} onChange={(event) => { setNewCustomerName(event.target.value); if (event.target.value) setCustomerId(''); }} placeholder="Nombre del cliente" />
-                </Field>
-                <Field label="Observaciones" htmlFor="sale-notes">
-                  <textarea id="sale-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
-                </Field>
+                <dl className="checkout-inline-total"><div><dt>Total</dt><dd>{formatMoney(total)}</dd></div></dl>
               </section>
-            ) : null}
-            <div className="button-row">
-              <Button loading={submitting} disabled={cart.length === 0 || !activeSession} onClick={() => void submitSale(false)}>Confirmar cobro</Button>
+
+              <section className="checkout-payment" aria-label="Datos de cobro">
+                <Field label="Efectivo recibido" htmlFor="cash-received">
+                  <input id="cash-received" className="money-input" type="number" min="0" step="0.01" inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} onWheel={(event) => event.currentTarget.blur()} />
+                </Field>
+                <div className="suggestion-row" aria-label="Importes sugeridos">
+                  {cashSuggestions(total).map((amount) => <button key={amount} type="button" className="button button-secondary" onClick={() => setCashReceived(amount.toFixed(2))}>{formatMoney(amount)}</button>)}
+                  <button type="button" className="button button-secondary" onClick={() => setCashReceived(total.toFixed(2))}>Pago exacto</button>
+                </div>
+                <dl className="checkout-inline-total">
+                  <div><dt>Cambio</dt><dd>{formatMoney(summary.change)}</dd></div>
+                  {creditMode ? <div><dt>Saldo pendiente</dt><dd>{formatMoney(summary.balance)}</dd></div> : null}
+                </dl>
+                {!creditMode ? <Button variant="secondary" onClick={() => setCreditMode(true)}>Fiado o pago parcial</Button> : null}
+                {creditMode ? (
+                  <section className="credit-panel">
+                    <div className="pos-section-heading">
+                      <p className="muted">Registra solo lo cobrado ahora; el resto quedará pendiente.</p>
+                      <Button type="button" variant="ghost" onClick={() => setCashReceived('0')}>Sin pago inicial</Button>
+                    </div>
+                    <Field label="Cliente" htmlFor="sale-customer">
+                      <select id="sale-customer" value={customerId} onChange={(event) => { setCustomerId(event.target.value); if (event.target.value) setNewCustomerName(''); }}>
+                        <option value="">Seleccionar cliente</option>
+                        {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Crear cliente rápidamente" htmlFor="new-customer">
+                      <input id="new-customer" value={newCustomerName} onChange={(event) => { setNewCustomerName(event.target.value); if (event.target.value) setCustomerId(''); }} placeholder="Nombre del cliente" />
+                    </Field>
+                    <Field label="Observaciones" htmlFor="sale-notes">
+                      <textarea id="sale-notes" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
+                    </Field>
+                  </section>
+                ) : null}
+              </section>
+            </div>
+            <div className="checkout-footer">
+              <Button variant="secondary" onClick={() => setCheckoutOpen(false)}>Volver al ticket</Button>
               {pendingSale ? <Button variant="secondary" disabled={submitting} onClick={() => void submitSale(true)}>Comprobar venta</Button> : null}
-              <Button variant="secondary" onClick={() => setCheckoutOpen(false)}>Cancelar</Button>
+              <Button loading={submitting} disabled={cart.length === 0 || !activeSession} onClick={() => void submitSale(false)}>Confirmar cobro</Button>
             </div>
           </section>
         </div>
