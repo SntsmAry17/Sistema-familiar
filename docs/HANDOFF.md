@@ -7,8 +7,8 @@
 - Estado: Fase 3.5 implementada localmente; typecheck, pruebas unitarias y build pasan.
 - Migración ya aplicada: `20261205000000_commercial_pos.sql`.
 - `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada en el entorno de trabajo; confirmarla si se despliega desde cero.
-- Pendiente crítico: aplicar `20261213000000_cash_register_control.sql` en Supabase para habilitar apertura distribuida, control exclusivo, liberación/recuperación y transferencia de turnos.
-- Pendiente: aplicar `20261214000000_recharge_company_config.sql` para habilitar compañías de recargas con saldos y paquetes persistentes.
+- Aplicadas en Supabase: `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql` (esta última tras corregir la unicidad `unique (workspace_id, id)` requerida por las claves compuestas).
+- Pendiente: aplicar `20261215000000_mandatory_pos_tiles.sql` para crear/reactivar una tarjeta de POS por producto activo.
 - Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
 
 ## Funcionalidades completadas
@@ -218,7 +218,10 @@
 - El rediseño usa componentes y clases compartidas de `src/styles/global.css`; las pantallas futuras deben reutilizarlos antes de crear estilos locales.
 - Lucide Icons es la iconografía principal; no se usan emojis como iconos operativos.
 - El menú se contrae a iconos en escritorio/tablet y se convierte en panel superpuesto en pantallas estrechas.
-- Las tarjetas rápidas no se generan automáticamente para todo el catálogo; se configuran voluntariamente desde el producto.
+- Todos los productos activos tienen tarjeta en Nueva venta de forma obligatoria (excepto compañías de recargas, que se consultan desde la tarjeta fija); `20261215000000_mandatory_pos_tiles.sql` crea/reactiva las que faltaban.
+- El cobro ofrece tres caminos: cobro en efectivo, fiado total y pago parcial; el cliente se auto-registra por nombre (o "Cliente general") y el pago parcial admite marcar productos pagados o un importe manual, con descripción siempre.
+- Las denominaciones de recarga solo configuran el monto de saldo; el cliente paga el mismo monto (sin precio de venta separado).
+- La búsqueda del POS oculta accesos fijos y productos frecuentes mientras haya texto, con búsqueda automática al escribir, micrófono que enfoca la barra y botón ✕/Escape para volver a las tarjetas.
 - El nombre corto de tarjeta se guarda en `product_pos_tiles.display_name`; cuando la migración pendiente no esté aplicada, el POS sigue usando el nombre del producto/presentación.
 - El orden “Más vendidos” usa frecuencia de aparición en tickets de los últimos 30 días, no cantidades físicas; excluye ventas completamente devueltas y líneas totalmente devueltas.
 - Las ventas con caja cerrada no se registran sobre sesiones cerradas; la apertura de una sesión adicional debe confirmarse desde Caja y fondos.
@@ -235,7 +238,7 @@
 4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
 5. Verificar que `inventory_units` contenga las unidades predefinidas.
 6. Aplicar `20261205000000_commercial_pos.sql` (ya aplicada).
-7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; aplicar `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql`.
+7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql` ya están aplicadas; aplicar `20261215000000_mandatory_pos_tiles.sql`.
 8. Crear una cuenta de caja de ventas, abrir un turno y tomar control del operador correspondiente.
 9. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
 10. Probar roles `store_admin`, `store_manager` y `store_cashier`.
