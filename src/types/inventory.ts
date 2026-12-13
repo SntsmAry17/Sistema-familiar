@@ -15,7 +15,8 @@ export type InventoryMovementType =
   | 'damaged'
   | 'expired'
   | 'lost'
-  | 'physical_count';
+  | 'physical_count'
+  | 'internal_transfer';
 
 export interface InventoryUnit {
   id: string;
@@ -71,6 +72,7 @@ export interface ProductPresentation {
   is_for_sale: boolean;
   is_for_purchase: boolean;
   is_primary: boolean;
+  is_closed_package: boolean;
   status: EntityStatus;
   created_at: string;
   updated_at: string;
@@ -90,6 +92,7 @@ export interface ProductInventory {
   workspace_id: string;
   product_id: string;
   quantity: number;
+  open_quantity: number;
   updated_at: string;
 }
 
@@ -114,6 +117,8 @@ export interface InventoryMovement {
   base_quantity: number;
   stock_before: number;
   stock_after: number;
+  open_stock_before?: number | null;
+  open_stock_after?: number | null;
   reason: string;
   notes: string | null;
   created_by: string;
@@ -164,6 +169,7 @@ export interface CatalogProduct extends Product {
   presentations: ProductPresentation[];
   barcodes: ProductBarcode[];
   stock: number;
+  open_stock: number;
   valuation?: ProductValuation;
 }
 
@@ -186,6 +192,7 @@ export interface PresentationInput {
   is_for_sale: boolean;
   is_for_purchase: boolean;
   is_primary: boolean;
+  is_closed_package?: boolean;
   status?: EntityStatus;
   barcodes?: string[];
 }
@@ -206,6 +213,7 @@ export interface SaveProductPayload {
   status?: EntityStatus;
   presentations: PresentationInput[];
   initial_stock?: number;
+  initial_open_stock?: number;
   initial_cost?: number | null;
   cost_justification?: string;
   initial_reason?: string;
@@ -234,6 +242,7 @@ export interface RecordMovementPayload {
   cost_justification?: string;
   reason: string;
   notes?: string;
+  stock_target?: 'open' | 'closed';
   price_updates?: PriceUpdateInput[];
   idempotency_key: string;
 }

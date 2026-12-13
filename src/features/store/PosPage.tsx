@@ -38,6 +38,7 @@ import {
 import {
   fetchCatalog,
   findProductByBarcode,
+  openProductPackage,
   readableError,
 } from '../../services/inventoryService';
 import type {
@@ -316,6 +317,27 @@ export function PosPage() {
       setOpeningCounted('');
       setNotice(cash.dayOpen ? 'Turno abierto correctamente.' : 'Jornada y turno abiertos correctamente.');
       await cash.refresh();
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openSack = async (productId: string, presentationId: string) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await openProductPackage({
+        workspace_id: workspace.id,
+        product_id: productId,
+        presentation_id: presentationId,
+        package_count: 1,
+        idempotency_key: newIdempotencyKey(),
+      });
+      setSelectedBulkTile(null);
+      setNotice('Paquete abierto: el grano quedó disponible a granel.');
+      await load();
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -770,7 +792,26 @@ export function PosPage() {
                         </button>
                       ))}
                     </div>
-                    <p className="future-inventory-note">La separación entre sacos completos y grano abierto está pendiente; esta selección usa las existencias totales registradas.</p>
+                    {(() => {
+                      const product = selectedBulkTile.product!;
+                      const loose = product.open_stock ?? product.stock;
+                      const closed = product.stock - loose;
+                      const sack = product.presentations.find((item) => item.is_closed_package && item.status === 'active');
+                      const sackCount = sack ? Math.floor(closed / sack.conversion_factor) : 0;
+                      return (
+                        <>
+                          <p className="muted">
+                            Suelto: {formatQuantity(loose)} {product.unit?.code ?? ''}
+                            {sack ? ` · Cerrado: ${sackCount} ${sackCount === 1 ? 'paquete' : 'paquetes'} (${formatQuantity(closed)} ${product.unit?.code ?? ''})` : ''}
+                          </p>
+                          {sack && sackCount > 0 ? (
+                            <Button variant="secondary" disabled={submitting} onClick={() => void openSack(product.id, sack.id)}>
+                              Abrir un {sack.name.toLowerCase()}
+                            </Button>
+                          ) : null}
+                        </>
+                      );
+                    })()}
                   </div>
                 ) : null}
               </section>

@@ -54,6 +54,9 @@ export function InventoryMovementModal({ workspaceId, product, mode, modeOptions
   );
 
   const presentation = presentations.find((item) => item.id === presentationId) ?? primary;
+  const isGrain = product.item_type === 'physical_divisible';
+  const [stockTarget, setStockTarget] = useState<'open' | 'closed'>('open');
+  const effectiveTarget = presentation?.is_closed_package ? 'closed' : stockTarget;
   const quantityNumber = Number(quantity || 0);
   const baseQuantity = presentation ? toBaseQuantity(quantityNumber, presentation.conversion_factor) : quantityNumber;
   const stockAfter = useMemo(() => {
@@ -114,6 +117,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, modeOptions
         cost_justification: costJustification.trim() || undefined,
         reason: reason.trim(),
         notes: notes.trim() || undefined,
+        stock_target: isGrain && activeMode !== 'physical_count' ? effectiveTarget : undefined,
         price_updates: priceUpdates,
         idempotency_key: idempotencyKey,
       });
@@ -155,6 +159,7 @@ export function InventoryMovementModal({ workspaceId, product, mode, modeOptions
           ) : null}
           <div className="inventory-preview">
             <span>Existencias actuales: <strong>{formatQuantity(product.stock)}</strong></span>
+            {isGrain ? <span>Suelto: <strong>{formatQuantity(product.open_stock ?? product.stock)}</strong> · Cerrado: <strong>{formatQuantity(product.stock - (product.open_stock ?? product.stock))}</strong></span> : null}
             <span>Equivalente: <strong>{formatQuantity(baseQuantity)}</strong> {product.unit?.code ?? ''}</span>
             <span>Existencias resultantes: <strong>{formatQuantity(stockAfter)}</strong></span>
           </div>
@@ -163,8 +168,17 @@ export function InventoryMovementModal({ workspaceId, product, mode, modeOptions
             <Field label="Presentación" htmlFor="movement-presentation">
               <select id="movement-presentation" value={presentationId} onChange={(event) => setPresentationId(event.target.value)}>
                 {presentations.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name} · {formatQuantity(item.conversion_factor)} {product.unit?.code ?? ''}</option>
+                  <option key={item.id} value={item.id}>{item.name} · {formatQuantity(item.conversion_factor)} {product.unit?.code ?? ''}{item.is_closed_package ? ' (paquete cerrado)' : ''}</option>
                 ))}
+              </select>
+            </Field>
+          ) : null}
+
+          {isGrain && activeMode !== 'physical_count' && !presentation?.is_closed_package ? (
+            <Field label="Ubicación del grano" htmlFor="movement-target">
+              <select id="movement-target" value={stockTarget} onChange={(event) => setStockTarget(event.target.value as 'open' | 'closed')}>
+                <option value="open">Grano suelto</option>
+                <option value="closed">Dentro de sacos cerrados</option>
               </select>
             </Field>
           ) : null}

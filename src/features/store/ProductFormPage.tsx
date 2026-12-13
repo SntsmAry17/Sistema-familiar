@@ -44,6 +44,7 @@ interface PresentationForm {
   barcode: string;
   enabled: boolean;
   primary: boolean;
+  closedPackage?: boolean;
 }
 
 interface TileForm {
@@ -78,7 +79,7 @@ const grainPresentations = (sackWeight = '100'): PresentationForm[] => [
   { name: 'Arroba', contains: '25', price: '', barcode: '', enabled: true, primary: false },
   { name: 'Medio quintal', contains: '50', price: '', barcode: '', enabled: true, primary: false },
   { name: 'Quintal', contains: '100', price: '', barcode: '', enabled: true, primary: false },
-  { name: 'Saco completo', contains: sackWeight, price: '', barcode: '', enabled: true, primary: false },
+  { name: 'Saco completo', contains: sackWeight, price: '', barcode: '', enabled: true, primary: false, closedPackage: true },
 ];
 
 const extraPresentation = (contains = ''): PresentationForm => ({
@@ -229,6 +230,7 @@ export function ProductFormPage() {
             barcode: detail.barcodes.filter((item) => item.presentation_id === presentation.id).map((item) => item.code).join(', '),
             enabled: presentation.status === 'active' && presentation.is_for_sale,
             primary: presentation.is_primary,
+            closedPackage: presentation.is_closed_package,
           })));
         } else {
           setUnitId(detail.base_unit_id ?? normalUnit?.id ?? '');
@@ -373,6 +375,7 @@ export function ProductFormPage() {
         is_for_sale: presentation.enabled,
         is_for_purchase: presentation.enabled,
         is_primary: hasPrimary ? presentation.primary && presentation.enabled : index === fallbackPrimaryIndex,
+        is_closed_package: presentation.closedPackage === true,
         status: (presentation.enabled ? 'active' : 'inactive') as EntityStatus,
         barcodes: presentation.barcode.split(',').map((code) => code.trim()).filter(Boolean),
       }));
@@ -558,6 +561,7 @@ export function ProductFormPage() {
       status,
       presentations: cleanPresentations,
       initial_stock: editing ? 0 : initialStock,
+      initial_open_stock: editing || kind !== 'grain' ? undefined : Number(loosePounds || 0),
       initial_cost: editing ? null : initialCost,
       cost_justification: costJustification.trim() || undefined,
       initial_reason: 'Registro inicial',
@@ -775,8 +779,8 @@ export function ProductFormPage() {
                 {!editing ? <p className="muted">Existencias totales a registrar: <strong>{formatQuantityForDisplay(grainTotal)} lb</strong>{grainUnitCost !== null ? ` · precio de compra equivalente por libra: ${formatMoney(grainUnitCost)}` : ''}</p> : null}
 
                 <div className="future-inventory-note">
-                  <h4>Separación de sacos completos y grano abierto</h4>
-                  <p>La base actual guarda una sola existencia total en libras. Todavía no distingue sacos cerrados de mercancía abierta; esa operación queda documentada como pendiente y no se muestra como dato real.</p>
+                  <h4>Sacos completos y grano abierto</h4>
+                  <p>Los sacos registrados quedan cerrados y el grano suelto queda disponible a granel. El “Saco completo” se vende cerrado; para vender suelto lo que falte, abre un saco desde Nueva venta o Inventario.</p>
                 </div>
 
                 <div className="presentation-table"><table><thead><tr><th>Usar</th><th>Presentación</th><th>Cantidad en libras</th><th>Precio</th><th>Código</th><th>Principal</th></tr></thead><tbody>

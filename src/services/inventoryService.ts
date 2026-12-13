@@ -212,6 +212,7 @@ async function hydrateProducts(
   const categoryById = new Map((categories.data as ProductCategory[]).map((item) => [item.id, item]));
   const unitById = new Map((units.data as InventoryUnit[]).map((item) => [item.id, item]));
   const stockByProduct = new Map((inventory.data as ProductInventory[]).map((item) => [item.product_id, Number(item.quantity)]));
+  const openStockByProduct = new Map((inventory.data as ProductInventory[]).map((item) => [item.product_id, Number(item.open_quantity ?? item.quantity)]));
   const valuationByProduct = new Map((valuations.data as ProductValuation[]).map((item) => [item.product_id, item]));
 
   return products.map((product) => ({
@@ -221,6 +222,7 @@ async function hydrateProducts(
     presentations: (presentations.data as ProductPresentation[]).filter((item) => item.product_id === product.id),
     barcodes: (barcodes.data as ProductBarcode[]).filter((item) => item.product_id === product.id),
     stock: stockByProduct.get(product.id) ?? 0,
+    open_stock: openStockByProduct.get(product.id) ?? stockByProduct.get(product.id) ?? 0,
     valuation: valuationByProduct.get(product.id),
   }));
 }
@@ -365,6 +367,20 @@ export async function saveProduct(payload: SaveProductPayload): Promise<string> 
   const { data, error } = await client.rpc('save_product', { p_payload: payload });
   throwIfError(error);
   return (data as { product_id: string }).product_id;
+}
+
+export async function openProductPackage(payload: {
+  workspace_id: string;
+  product_id: string;
+  presentation_id: string;
+  package_count?: number;
+  notes?: string;
+  idempotency_key: string;
+}): Promise<{ movement_id: string; open_stock_after: number; closed_stock_after: number }> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('open_product_package', { p_payload: payload });
+  throwIfError(error);
+  return data;
 }
 
 export async function recordInventoryMovement(payload: RecordMovementPayload): Promise<{ movement_id: string; stock_after: number }> {

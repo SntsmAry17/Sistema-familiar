@@ -17,6 +17,7 @@ export const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
   expired: 'Producto vencido',
   lost: 'Pérdida o extravío',
   physical_count: 'Conteo físico',
+  internal_transfer: 'Traslado interno',
 };
 
 export const ITEM_TYPE_LABELS = {
