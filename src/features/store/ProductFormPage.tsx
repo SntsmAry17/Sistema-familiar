@@ -24,7 +24,6 @@ type ServiceMode = 'general' | 'recharge';
 interface RechargeDenominationForm {
   id?: string;
   amount: string;
-  price: string;
   enabled: boolean;
 }
 
@@ -49,7 +48,6 @@ interface PresentationForm {
 
 interface TileForm {
   id?: string;
-  enabled: boolean;
   presentationId: string | null;
   shortName: string;
   group: string;
@@ -64,7 +62,6 @@ const COLORS = ['teal', 'blue', 'green', 'orange', 'purple', 'red', 'gray'];
 const SHAPES: PosTileShape[] = ['rounded', 'square', 'circle', 'pill'];
 
 const emptyTile = (): TileForm => ({
-  enabled: false,
   presentationId: null,
   shortName: '',
   group: '1',
@@ -96,7 +93,6 @@ const extraPresentation = (contains = ''): PresentationForm => ({
 function tileFromRow(tile: ProductPosTile | undefined): TileForm {
   return tile ? {
     id: tile.id,
-    enabled: tile.status === 'active',
     presentationId: tile.presentation_id,
     shortName: tile.display_name ?? '',
     group: String(tile.page_number),
@@ -204,7 +200,6 @@ export function ProductFormPage() {
           setRechargeDenominations((rechargeCompany?.denominations ?? []).map((option) => ({
             id: option.id,
             amount: String(option.amount_delivered),
-            price: String(option.sale_price),
             enabled: option.status === 'active',
           })));
           setRechargePackages((rechargeCompany?.packages ?? []).map((option) => ({
@@ -419,8 +414,8 @@ export function ProductFormPage() {
         setError('Agrega al menos una opción de saldo o un paquete.');
         return;
       }
-      if (rechargeDenominations.some((option) => !option.amount.trim() || !option.price.trim() || !Number.isFinite(Number(option.amount)) || Number(option.amount) <= 0 || !Number.isFinite(Number(option.price)) || Number(option.price) < 0)) {
-        setError('Completa el monto entregado y el precio de venta en todas las opciones de saldo.');
+      if (rechargeDenominations.some((option) => !option.amount.trim() || !Number.isFinite(Number(option.amount)) || Number(option.amount) <= 0)) {
+        setError('Completa el monto entregado en todas las opciones de saldo.');
         return;
       }
       if (rechargePackages.some((option) => !option.name.trim() || !option.price.trim() || !Number.isFinite(Number(option.price)) || Number(option.price) < 0)) {
@@ -445,7 +440,7 @@ export function ProductFormPage() {
         denominations: rechargeDenominations.map((option, index) => ({
           id: option.id,
           amount_delivered: Number(option.amount),
-          sale_price: Number(option.price),
+          sale_price: Number(option.amount),
           status: (option.enabled ? 'active' : 'inactive') as EntityStatus,
           sort_order: index,
         })),
@@ -589,7 +584,7 @@ export function ProductFormPage() {
     }
 
     let tileWarning: string | null = null;
-    if (tile.enabled || tile.id) {
+    {
       try {
         await savePosTile({
           id: tile.id,
@@ -602,7 +597,7 @@ export function ProductFormPage() {
           shape: tile.shape,
           page_number: tile.id ? Math.max(1, Number(tile.group || 1)) : defaultTilePage,
           sort_order: Number(tile.order || 0),
-          status: tile.enabled ? 'active' : 'inactive',
+          status: 'active',
         });
       } catch (err) {
         console.error('El producto se guardó, pero la tarjeta POS falló', err);
@@ -708,21 +703,20 @@ export function ProductFormPage() {
               <>
                 <section className="card form-section-flat">
                   <div className="pos-section-heading">
-                    <div><h3>Recargas de saldo</h3><p className="muted">Montos y precios preestablecidos; no se usan montos libres.</p></div>
-                    <Button type="button" variant="secondary" onClick={() => setRechargeDenominations((current) => [...current, { amount: '', price: '', enabled: true }])}>Añadir opción</Button>
+                    <div><h3>Recargas de saldo</h3><p className="muted">Montos de saldo que la compañía permite enviar; el cliente paga el mismo monto que recibe.</p></div>
+                    <Button type="button" variant="secondary" onClick={() => setRechargeDenominations((current) => [...current, { amount: '', enabled: true }])}>Añadir opción</Button>
                   </div>
                   {rechargeDenominations.length ? (
-                    <div className="presentation-table"><table><thead><tr><th>Activa</th><th>Saldo entregado</th><th>Precio de venta</th><th /></tr></thead><tbody>
+                    <div className="presentation-table"><table><thead><tr><th>Activa</th><th>Saldo entregado</th><th /></tr></thead><tbody>
                       {rechargeDenominations.map((option, index) => (
                         <tr key={option.id ?? index}>
                           <td><input aria-label="Opción de saldo activa" type="checkbox" checked={option.enabled} onChange={(event) => setRechargeDenominations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} /></td>
                           <td><input type="number" min="0.01" step="0.01" value={option.amount} onChange={(event) => setRechargeDenominations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: event.target.value } : item))} /></td>
-                          <td><input type="number" min="0" step="0.01" value={option.price} onChange={(event) => setRechargeDenominations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} /></td>
                           <td>{!option.id ? <button type="button" className="button button-ghost button-small" onClick={() => setRechargeDenominations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button> : <span className="muted">{option.enabled ? 'Editable' : 'Inactiva'}</span>}</td>
                         </tr>
                       ))}
                     </tbody></table></div>
-                  ) : <p className="muted">Agrega las denominaciones que el establecimiento puede vender.</p>}
+                  ) : <p className="muted">Agrega los montos de saldo que el establecimiento puede enviar.</p>}
                 </section>
 
                 <section className="card form-section-flat">
@@ -807,7 +801,7 @@ export function ProductFormPage() {
                 <div>
                   {kind === 'service' && serviceMode === 'recharge' ? (
                     <p className="muted">Esta apariencia se usará dentro de la tarjeta fija “Recargas”; no crea tarjetas individuales.</p>
-                  ) : <label className="checkbox-field"><input type="checkbox" checked={tile.enabled} onChange={(event) => setTile((current) => ({ ...current, enabled: event.target.checked }))} /> Mostrar como tarjeta rápida</label>}
+                  ) : <p className="muted">Todos los productos aparecen como tarjeta en Nueva venta.</p>}
                   <div className="form-grid">
                     <Field label="Nombre corto opcional" htmlFor="tile-name"><input id="tile-name" value={tile.shortName} onChange={(event) => setTile((current) => ({ ...current, shortName: event.target.value }))} placeholder={name || 'Producto'} /></Field>
                     <Field label="Color" htmlFor="tile-color"><select id="tile-color" value={tile.color} onChange={(event) => setTile((current) => ({ ...current, color: event.target.value }))}>{COLORS.map((value) => <option key={value} value={value}>{value}</option>)}</select></Field>
