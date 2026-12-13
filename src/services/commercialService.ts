@@ -4,7 +4,11 @@ import { readableError } from './inventoryService';
 import type {
   CashAccount,
   CashAccountType,
+  CashFundAllocation,
   CashMovement,
+  CashOpeningEntry,
+  CashOperator,
+  CashRegisterOverview,
   CashSession,
   CashSessionWithAccount,
   CompleteSalePayload,
@@ -13,6 +17,7 @@ import type {
   CustomerDebt,
   DebtPayment,
   EntityStatus,
+  OpenCashRegisterResult,
   OperationStatusResult,
   PosTileShape,
   ProductPosTile,
@@ -73,6 +78,7 @@ export async function saveCashAccount(input: {
   id?: string;
   workspace_id: string;
   name: string;
+  description?: string | null;
   account_type: CashAccountType;
   current_balance?: number;
   allow_negative?: boolean;
@@ -95,6 +101,107 @@ export async function fetchCashSessions(workspaceId: string, openOnly = false): 
   const accounts = await fetchCashAccounts(workspaceId);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   return sessions.map((session) => ({ ...session, cash_account: accountById.get(session.cash_account_id) }));
+}
+
+export async function fetchCashRegisters(workspaceId: string): Promise<CashRegisterOverview[]> {
+  try {
+    const rows = await rpc<CashRegisterOverview[]>('list_cash_registers', { p_workspace_id: workspaceId });
+    return rows.map((row) => ({ ...row, control_available: true }));
+  } catch (err) {
+    if ((err as PostgrestError).code !== 'PGRST202') throw err;
+    const [accounts, sessions] = await Promise.all([
+      fetchCashAccounts(workspaceId),
+      fetchCashSessions(workspaceId, false),
+    ]);
+    const sessionByAccount = new Map(sessions.filter((session) => session.status === 'open').map((session) => [session.cash_account_id, session]));
+    const lastClosedByAccount = new Map(sessions.filter((session) => session.status === 'closed').map((session) => [session.cash_account_id, session]));
+    return accounts
+      .filter((account) => account.account_type === 'sales_drawer')
+      .map((account) => {
+        const open = sessionByAccount.get(account.id);
+        const closed = lastClosedByAccount.get(account.id);
+        return {
+          cash_account_id: account.id,
+          name: account.name,
+          description: account.description ?? null,
+          account_status: account.status,
+          current_balance: account.current_balance,
+          cash_session_id: open?.id ?? null,
+          controlled_by: open?.controlled_by === undefined ? open?.opened_by ?? null : open.controlled_by,
+          operator_name: null,
+          control_available: false,
+          opened_at: open?.opened_at ?? null,
+          opening_amount: open?.opening_amount ?? null,
+          expected_amount: open ? account.current_balance : null,
+          last_closed_at: closed?.closed_at ?? null,
+          last_counted_amount: closed?.counted_amount ?? null,
+          last_difference_amount: closed?.difference_amount ?? null,
+        };
+      });
+  }
+}
+
+export async function fetchCashOperators(workspaceId: string): Promise<CashOperator[]> {
+  return rpc<CashOperator[]>('list_cash_operators', { p_workspace_id: workspaceId });
+}
+
+export async function openCashRegister(payload: {
+  workspace_id: string;
+  cash_account_id: string;
+  counted_amount: number;
+  opening_amount?: number;
+  cash_entries?: CashOpeningEntry[];
+  fund_allocations?: CashFundAllocation[];
+  notes?: string;
+  idempotency_key: string;
+}): Promise<OpenCashRegisterResult> {
+  try {
+    return await rpc('open_cash_register', { p_payload: payload });
+  } catch (err) {
+    const code = (err as PostgrestError).code;
+    if (code !== 'PGRST202' || payload.cash_entries?.length || payload.fund_allocations?.length) throw err;
+    const openingAmount = payload.opening_amount ?? payload.counted_amount;
+    const session = await openCashSession({
+      workspace_id: payload.workspace_id,
+      cash_account_id: payload.cash_account_id,
+      opening_amount: openingAmount,
+      notes: payload.notes,
+      idempotency_key: payload.idempotency_key,
+    });
+    return {
+      cash_session_id: session.cash_session_id,
+      opening_amount: openingAmount,
+      counted_amount: payload.counted_amount,
+      available_before_allocations: openingAmount,
+      allocated_amount: 0,
+      reconciliation_amount: 0,
+    };
+  }
+}
+
+export async function claimCashSessionControl(payload: {
+  workspace_id: string;
+  cash_session_id: string;
+  reason?: string;
+}): Promise<{ cash_session_id: string; controlled_by: string }> {
+  return rpc('claim_cash_session_control', { p_payload: payload });
+}
+
+export async function releaseCashSessionControl(payload: {
+  workspace_id: string;
+  cash_session_id: string;
+  reason?: string;
+}): Promise<{ cash_session_id: string; controlled_by: string | null }> {
+  return rpc('release_cash_session_control', { p_payload: payload });
+}
+
+export async function transferCashSessionControl(payload: {
+  workspace_id: string;
+  cash_session_id: string;
+  target_user_id: string;
+  reason?: string;
+}): Promise<{ cash_session_id: string; controlled_by: string }> {
+  return rpc('transfer_cash_session_control', { p_payload: payload });
 }
 
 export async function fetchCashMovements(workspaceId: string, limit = 100): Promise<CashMovement[]> {

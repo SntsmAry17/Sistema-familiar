@@ -1,4 +1,4 @@
-import type { EntityStatus } from './index';
+import type { EntityStatus, WorkspaceRole } from './index';
 import type { CatalogProduct, ProductPresentation } from './inventory';
 
 export type CashAccountType = 'sales_drawer' | 'distributor_fund' | 'reserve' | 'bank' | 'other';
@@ -21,6 +21,7 @@ export interface CashAccount {
   id: string;
   workspace_id: string;
   name: string;
+  description?: string | null;
   account_type: CashAccountType;
   current_balance: number;
   allow_negative: boolean;
@@ -40,6 +41,8 @@ export interface CashSession {
   difference_amount: number | null;
   status: CashSessionStatus;
   opened_by: string;
+  controlled_by?: string | null;
+  control_claimed_at?: string | null;
   opened_at: string;
   closed_by: string | null;
   closed_at: string | null;
@@ -49,6 +52,53 @@ export interface CashSession {
 
 export interface CashSessionWithAccount extends CashSession {
   cash_account?: CashAccount;
+}
+
+export interface CashRegisterOverview {
+  cash_account_id: string;
+  name: string;
+  description: string | null;
+  account_status: EntityStatus;
+  current_balance: number;
+  cash_session_id: string | null;
+  controlled_by: string | null;
+  operator_name: string | null;
+  control_available?: boolean;
+  opened_at: string | null;
+  opening_amount: number | null;
+  expected_amount: number | null;
+  last_closed_at: string | null;
+  last_counted_amount: number | null;
+  last_difference_amount: number | null;
+}
+
+export interface CashOperator {
+  user_id: string;
+  display_name: string;
+  role: WorkspaceRole;
+}
+
+export interface CashOpeningEntry {
+  amount: number;
+  source_account_id?: string | null;
+  reason: string;
+  included_in_count: boolean;
+}
+
+export interface CashFundAllocation {
+  destination_account_id: string;
+  amount: number;
+  source: 'cash' | 'external';
+  reason: string;
+}
+
+export interface OpenCashRegisterResult {
+  cash_session_id: string;
+  opening_amount: number;
+  counted_amount: number;
+  available_before_allocations: number;
+  allocated_amount: number;
+  reconciliation_amount: number;
 }
 
 export interface CashMovement {
