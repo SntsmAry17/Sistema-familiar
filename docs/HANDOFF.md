@@ -84,7 +84,7 @@
 - Apariencia en Nueva venta integrada en la ficha con vista previa, nombre corto, color, icono, forma y grupo.
 - POS divide tarjetas entre accesos fijos para productos a granel y productos frecuentes; los accesos fijos no participan en ordenamiento ni organización de frecuentes.
 - Tarjeta agrupada de grano abre un selector de presentaciones activas con sus precios reales.
-- Tarjeta fija “Recargas” abre un selector compacto con compañías, saldos y paquetes activos leídos de Supabase; la venta real sigue deshabilitada a la espera del modelo monetario.
+- Tarjeta fija “Recargas” abre un selector compacto con compañías, saldos y paquetes activos; cada opción agrega una línea al ticket y las recargas de saldo consumen el saldo electrónico de la compañía.
 - Cobro progresivo: primero se seleccionan productos y después el botón Cobrar muestra la confirmación monetaria; la Fase 3.5 lo convirtió en ventana amplia de efectivo.
 - Terminología visible adaptada: existencias, precio de compra, cantidad que contiene, producto normal, producto a granel y código interno.
 
@@ -118,7 +118,7 @@
 - Selector de presentaciones de grano.
 - Flujo de cobro separado del armado del ticket en una ventana amplia.
 - Identificación visual de Recargas como módulo pendiente.
-- Aviso explícito de que el modelo actual solo conoce existencias totales del grano.
+- Selector de grano muestra existencias sueltas y en sacos cerrados, con acción para abrir saco.
 
 ### Funcionalidad reutilizada y verificada localmente
 
@@ -129,11 +129,7 @@
 
 ### Funcionalidad interna pendiente
 
-- Separación persistente de sacos completos y grano abierto: requiere estados o ubicaciones internas de inventario, sin duplicar producto ni stock total.
-- Traslado interno al abrir un saco: debe mover una cantidad cerrada al inventario abierto sin compra, venta, ingreso, gasto, ganancia ni pérdida automática.
-- Venta diferenciada de saco cerrado y grano abierto: una presentación de peso equivalente no siempre es la misma operación comercial.
-- Confirmación explícita al abrir saco durante una venta y protección de concurrencia para impedir vender/trasladar simultáneamente el mismo saco.
-- Recargas telefónicas con proveedor, monto, saldo electrónico, saldo adicional, bonificaciones, comisiones y costes. La configuración de compañías, denominaciones y paquetes ya es persistente (ver `save_recharge_company`); falta el flujo de venta real.
+- Recargas telefónicas: la venta de saldo y paquetes ya funciona con saldo electrónico por compañía, compras con coste real y auditoría. Faltan la confirmación del servicio con la operadora, comisiones y reversa automática.
 - Compras, proveedores, recepción y lista de compras consolidada.
 - Agenda comercial completa y planificación por visitas de proveedores.
 - Gestión visual de usuarios y asignación de roles dentro del workspace.
@@ -220,14 +216,14 @@
 - El menú se contrae a iconos en escritorio/tablet y se convierte en panel superpuesto en pantallas estrechas.
 - Todos los productos activos tienen tarjeta en Nueva venta de forma obligatoria (excepto compañías de recargas, que se consultan desde la tarjeta fija); `20261215000000_mandatory_pos_tiles.sql` crea/reactiva las que faltaban.
 - El cobro ofrece tres caminos: cobro en efectivo, fiado total y pago parcial; el cliente se auto-registra por nombre (o "Cliente general") y el pago parcial admite marcar productos pagados o un importe manual, con descripción siempre.
-- Las denominaciones de recarga solo configuran el monto de saldo; el cliente paga el mismo monto (sin precio de venta separado).
+- Cada opción de recarga (saldo o paquete) tiene su propia presentación vendible con precio oficial; el cliente paga `sale_price` y el saldo electrónico se consume por `amount_delivered`.
 - La búsqueda del POS oculta accesos fijos y productos frecuentes mientras haya texto, con búsqueda automática al escribir, micrófono que enfoca la barra y botón ✕/Escape para volver a las tarjetas.
 - El nombre corto de tarjeta se guarda en `product_pos_tiles.display_name`; cuando la migración pendiente no esté aplicada, el POS sigue usando el nombre del producto/presentación.
 - El orden “Más vendidos” usa frecuencia de aparición en tickets de los últimos 30 días, no cantidades físicas; excluye ventas completamente devueltas y líneas totalmente devueltas.
 - Las ventas con caja cerrada no se registran sobre sesiones cerradas; la apertura de una sesión adicional debe confirmarse desde Caja y fondos.
 - La ficha unificada construye internamente presentaciones estándar; el usuario no configura unidades, factores ni presentaciones básicas manualmente.
 - Los productos `physical_divisible` aparecen como accesos fijos agrupados por producto en Nueva venta; no se codifican nombres de granos específicos.
-- Las existencias de grano siguen siendo una sola cantidad total en unidad base; la interfaz no muestra cantidades cerradas/abiertas como datos reales.
+- Las existencias de grano se separan en suelto (`open_quantity`) y sacos cerrados (`quantity - open_quantity`); el POS muestra ambas y permite abrir sacos.
 - El acceso Recargas consulta compañías, denominaciones y paquetes reales, pero no registra ventas ni saldo electrónico hasta que exista la capa monetaria (fondos, proveedores, costes, comisiones, confirmación y reversas).
 
 ## Configuración externa necesaria
@@ -238,7 +234,7 @@
 4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
 5. Verificar que `inventory_units` contenga las unidades predefinidas.
 6. Aplicar `20261205000000_commercial_pos.sql` (ya aplicada).
-7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql` ya están aplicadas; aplicar `20261215000000_mandatory_pos_tiles.sql`.
+7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql` ya están aplicadas; aplicar `20261215000000_mandatory_pos_tiles.sql`, `20261216000000_shared_store_cash.sql`, `20261217000000_grain_open_stock.sql` y `20261218000000_recharge_ebalance.sql`.
 8. Crear una cuenta de caja de ventas, abrir un turno y tomar control del operador correspondiente.
 9. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
 10. Probar roles `store_admin`, `store_manager` y `store_cashier`.
@@ -276,8 +272,7 @@
 - `assert_cash_session_operator_or_manager` queda definida como helper reservado, aunque los triggers actuales solo usan la validación estricta de operador o la variante específica de movimientos.
 - Distribuidores, contabilidad y estadísticas son accesos informativos, no módulos implementados.
 - Familia y Personal conservan solo identidad visual y acceso; sus finanzas no están implementadas.
-- El modelo actual no separa sacos completos de grano abierto; el POS solo informa que usa existencias totales.
-- Las recargas telefónicas ya tienen configuración persistente de compañías/denominaciones/paquetes, pero no modelo de saldo electrónico, proveedores, costes, comisiones ni confirmación de prestación real.
+- Las recargas telefónicas carecen aún de confirmación del servicio con la operadora, comisiones y reversa automática; las devoluciones de recargas no reponen el saldo electrónico.
 - La ficha unificada administra una sola tarjeta POS principal; tarjetas adicionales ya existentes se conservan, pero su edición completa sigue en Organizar tarjetas.
 
 ## Siguiente fase recomendada

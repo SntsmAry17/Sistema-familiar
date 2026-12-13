@@ -27,8 +27,8 @@ La Fase 3 añade la primera versión operativa del punto de venta:
 2. Aplicar `supabase/migrations/20261213000000_cash_register_control.sql` para habilitar apertura distribuida, operador exclusivo y recuperación administrativa.
 3. Aplicar `supabase/migrations/20261206000000_pos_tile_display_names.sql` para habilitar nombres cortos de tarjeta.
 4. Entrar a `Tienda → Caja y fondos`.
-5. Crear al menos una cuenta de tipo `Caja de ventas` y registrar su saldo físico inicial.
-6. Abrir un turno con el efectivo real contado. En esa misma operación pueden registrarse entradas adicionales y apartados hacia fondos.
+5. Crear al menos una cuenta de tipo `Caja de ventas` (es una caja virtual: no guarda efectivo propio).
+6. Abrir la **jornada comercial** con un solo conteo de efectivo físico. En esa misma operación pueden registrarse entradas adicionales y apartados hacia fondos. Después cada operador abre su turno virtual sin contar efectivo.
 7. Configurar tarjetas desde `Inventario → Catálogo → producto → Editar`, activando `Mostrar como tarjeta rápida` dentro del formulario.
 
 Sin una sesión abierta y controlada por el usuario actual, el punto de venta no confirma ventas. Un código escaneado antes de abrir o tomar una caja queda retenido para procesarlo después. Si una caja aparece liberada, primero debe tomarse su control desde `Caja y fondos`; no debe abrirse una segunda sesión sobre la misma cuenta.
@@ -40,7 +40,7 @@ Sin una sesión abierta y controlada por el usuario actual, el punto de venta no
 - La derecha muestra el ticket activo, cantidades mediante +/−, subtotal por línea y total.
 - Los accesos fijos agrupan productos a granel por producto; no se ordenan con los frecuentes ni cambian al organizar tarjetas.
 - Al pulsar una tarjeta de grano se abre un selector con todas las presentaciones activas y precios reales. La presentación elegida se agrega al ticket.
-- Recargas abre un selector que lista las compañías activas con sus opciones de saldo y paquetes (precios configurados en Catálogo → Servicio digital). Todavía no confirma ventas ni crea saldo electrónico: falta el modelo monetario (fondos de saldo, proveedores, costes, comisiones, confirmación y reversas).
+- Recargas abre un selector que lista las compañías activas con sus opciones de saldo y paquetes (precios configurados en Catálogo → Servicio digital). Cada opción agrega una línea al ticket con el precio oficial bloqueado; las recargas de saldo descuentan el saldo electrónico de la compañía y se rechazan si no alcanza.
 - Un clic en una tarjeta frecuente agrega una unidad de la presentación configurada.
 - Escanear varias veces la misma presentación incrementa su cantidad.
 - El carrito se conserva en el navegador por workspace, usuario y turno activo mientras no se confirma.
@@ -55,20 +55,16 @@ Sin una sesión abierta y controlada por el usuario actual, el punto de venta no
 
 Los cajeros pueden vender, pero no cambiar precios excepcionales. Solo `store_admin` y `store_manager` pueden autorizar un precio distinto del precio de la presentación.
 
-## Granos: diseño operativo y límite actual
+## Granos: sacos cerrados y grano suelto
 
-La interfaz ya agrupa cada producto a granel en una sola tarjeta y muestra sus presentaciones configuradas. Esto evita una tarjeta separada para libra, arroba, quintal o saco.
+La interfaz agrupa cada producto a granel en una sola tarjeta y muestra sus presentaciones configuradas. Esto evita una tarjeta separada para libra, arroba, quintal o saco.
 
-La base actual solo almacena existencias totales en unidad base. Todavía no distingue:
+La base distingue dos existencias reales por producto:
 
-- sacos completos cerrados;
-- grano abierto para venta a granel;
-- traslados internos al abrir un saco;
-- venta diferenciada entre saco cerrado y cantidad equivalente a granel.
+- **cerrada**: sacos completos sin abrir (`quantity - open_quantity`);
+- **suelta** (`open_quantity`): grano abierto disponible para venta a granel.
 
-Por eso el selector informa que usa existencias totales. No se muestran cantidades abiertas/cerradas como si fueran datos reales ni existe un botón que simule traslados.
-
-La implementación interna futura debe crear estados o ubicaciones de inventario, serializar los traslados con el producto bloqueado y exigir confirmación antes de abrir un saco. Abrir un saco será un traslado interno, no compra, venta, ingreso, gasto, ganancia ni pérdida.
+Abrir un saco es un traslado interno registrado por `open_product_package`: no es compra, venta, ingreso, gasto, ganancia ni pérdida. La venta a granel exige stock suelto suficiente; la venta de saco completo descuenta el cubo cerrado. El selector del POS muestra ambas cantidades y permite abrir un saco sin salir de la venta.
 
 ## Escáner de códigos
 
