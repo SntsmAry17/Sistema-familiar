@@ -8,6 +8,7 @@
 - Migración ya aplicada: `20261205000000_commercial_pos.sql`.
 - `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada en el entorno de trabajo; confirmarla si se despliega desde cero.
 - Pendiente crítico: aplicar `20261213000000_cash_register_control.sql` en Supabase para habilitar apertura distribuida, control exclusivo, liberación/recuperación y transferencia de turnos.
+- Pendiente: aplicar `20261214000000_recharge_company_config.sql` para habilitar compañías de recargas con saldos y paquetes persistentes.
 - Pendiente funcional: aprobación visual del propietario antes de iniciar la Fase 4.
 
 ## Funcionalidades completadas
@@ -83,7 +84,7 @@
 - Apariencia en Nueva venta integrada en la ficha con vista previa, nombre corto, color, icono, forma y grupo.
 - POS divide tarjetas entre accesos fijos para productos a granel y productos frecuentes; los accesos fijos no participan en ordenamiento ni organización de frecuentes.
 - Tarjeta agrupada de grano abre un selector de presentaciones activas con sus precios reales.
-- Acceso visual “Recargas” queda identificado como próximamente disponible; no confirma operaciones reales.
+- Tarjeta fija “Recargas” abre un selector compacto con compañías, saldos y paquetes activos leídos de Supabase; la venta real sigue deshabilitada a la espera del modelo monetario.
 - Cobro progresivo: primero se seleccionan productos y después el botón Cobrar muestra la confirmación monetaria; la Fase 3.5 lo convirtió en ventana amplia de efectivo.
 - Terminología visible adaptada: existencias, precio de compra, cantidad que contiene, producto normal, producto a granel y código interno.
 
@@ -132,14 +133,14 @@
 - Traslado interno al abrir un saco: debe mover una cantidad cerrada al inventario abierto sin compra, venta, ingreso, gasto, ganancia ni pérdida automática.
 - Venta diferenciada de saco cerrado y grano abierto: una presentación de peso equivalente no siempre es la misma operación comercial.
 - Confirmación explícita al abrir saco durante una venta y protección de concurrencia para impedir vender/trasladar simultáneamente el mismo saco.
-- Recargas telefónicas con proveedor, monto, saldo electrónico, saldo adicional, bonificaciones, comisiones y costes.
+- Recargas telefónicas con proveedor, monto, saldo electrónico, saldo adicional, bonificaciones, comisiones y costes. La configuración de compañías, denominaciones y paquetes ya es persistente (ver `save_recharge_company`); falta el flujo de venta real.
 - Compras, proveedores, recepción y lista de compras consolidada.
 - Agenda comercial completa y planificación por visitas de proveedores.
 - Gestión visual de usuarios y asignación de roles dentro del workspace.
 
 ### Verificación pendiente
 
-- Aplicar `20261213000000_cash_register_control.sql` en Supabase; confirmar `20261207000000_fix_inventory_cost_status_casts.sql` y `20261206000000_pos_tile_display_names.sql` si el entorno todavía no las tiene.
+- Aplicar `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql` en Supabase; confirmar `20261207000000_fix_inventory_cost_status_casts.sql` y `20261206000000_pos_tile_display_names.sql` si el entorno todavía no las tiene.
 - Probar los escenarios de usabilidad, apertura distribuida y control exclusivo con datos ficticios en Supabase.
 - Capturar pantallas reales en computadora, tablet horizontal, tablet vertical y teléfono.
 - Validar con el propietario que los textos sean comprensibles y que el flujo no exija conocer el modelo interno.
@@ -152,6 +153,7 @@
 - `supabase/migrations/20261206000000_pos_tile_display_names.sql`
 - `supabase/migrations/20261207000000_fix_inventory_cost_status_casts.sql`
 - `supabase/migrations/20261213000000_cash_register_control.sql`
+`supabase/migrations/20261214000000_recharge_company_config.sql`
 - `src/services/inventoryService.ts`
 - `src/services/commercialService.ts`
 - `src/lib/inventory.ts`
@@ -223,7 +225,7 @@
 - La ficha unificada construye internamente presentaciones estándar; el usuario no configura unidades, factores ni presentaciones básicas manualmente.
 - Los productos `physical_divisible` aparecen como accesos fijos agrupados por producto en Nueva venta; no se codifican nombres de granos específicos.
 - Las existencias de grano siguen siendo una sola cantidad total en unidad base; la interfaz no muestra cantidades cerradas/abiertas como datos reales.
-- El acceso Recargas es solo una referencia visual pendiente; no crea ventas ni saldo electrónico.
+- El acceso Recargas consulta compañías, denominaciones y paquetes reales, pero no registra ventas ni saldo electrónico hasta que exista la capa monetaria (fondos, proveedores, costes, comisiones, confirmación y reversas).
 
 ## Configuración externa necesaria
 
@@ -233,7 +235,7 @@
 4. Ejecutar `bootstrap.sql` después de crear el usuario inicial.
 5. Verificar que `inventory_units` contenga las unidades predefinidas.
 6. Aplicar `20261205000000_commercial_pos.sql` (ya aplicada).
-7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; aplicar `20261213000000_cash_register_control.sql`.
+7. Confirmar `20261206000000_pos_tile_display_names.sql` y `20261207000000_fix_inventory_cost_status_casts.sql`; aplicar `20261213000000_cash_register_control.sql` y `20261214000000_recharge_company_config.sql`.
 8. Crear una cuenta de caja de ventas, abrir un turno y tomar control del operador correspondiente.
 9. Crear categorías, productos, presentaciones, códigos y tarjetas POS ficticias.
 10. Probar roles `store_admin`, `store_manager` y `store_cashier`.
@@ -260,7 +262,7 @@
 
 ## Problemas conocidos
 
-- La migración de Fase 3 ya fue aplicada; `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada, pero debe confirmarse en despliegues nuevos. La migración `20261213000000_cash_register_control.sql` queda pendiente en Supabase.
+- La migración de Fase 3 ya fue aplicada; `20261207000000_fix_inventory_cost_status_casts.sql` está reportada como aplicada, pero debe confirmarse en despliegues nuevos. La migración `20261213000000_cash_register_control.sql` queda pendiente en Supabase, igual que `20261214000000_recharge_company_config.sql`.
 - La detección del escáner por velocidad/prefijo debe validarse con el modelo físico real.
 - Los reembolsos registrados actualmente son en efectivo; no hay reversa a tarjeta o transferencia.
 - `store_manager` actualmente tiene los mismos permisos de costes que `store_admin`; puede subdividirse después.
@@ -272,7 +274,7 @@
 - Distribuidores, contabilidad y estadísticas son accesos informativos, no módulos implementados.
 - Familia y Personal conservan solo identidad visual y acceso; sus finanzas no están implementadas.
 - El modelo actual no separa sacos completos de grano abierto; el POS solo informa que usa existencias totales.
-- Las recargas telefónicas no tienen modelo de saldo, proveedor, costes ni confirmación real.
+- Las recargas telefónicas ya tienen configuración persistente de compañías/denominaciones/paquetes, pero no modelo de saldo electrónico, proveedores, costes, comisiones ni confirmación de prestación real.
 - La ficha unificada administra una sola tarjeta POS principal; tarjetas adicionales ya existentes se conservan, pero su edición completa sigue en Organizar tarjetas.
 
 ## Siguiente fase recomendada

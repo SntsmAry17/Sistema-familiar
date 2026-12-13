@@ -40,7 +40,7 @@ Sin una sesión abierta y controlada por el usuario actual, el punto de venta no
 - La derecha muestra el ticket activo, cantidades mediante +/−, subtotal por línea y total.
 - Los accesos fijos agrupan productos a granel por producto; no se ordenan con los frecuentes ni cambian al organizar tarjetas.
 - Al pulsar una tarjeta de grano se abre un selector con todas las presentaciones activas y precios reales. La presentación elegida se agrega al ticket.
-- Recargas aparece solo como acceso pendiente; no confirma operaciones ni crea saldo electrónico.
+- Recargas abre un selector que lista las compañías activas con sus opciones de saldo y paquetes (precios configurados en Catálogo → Servicio digital). Todavía no confirma ventas ni crea saldo electrónico: falta el modelo monetario (fondos de saldo, proveedores, costes, comisiones, confirmación y reversas).
 - Un clic en una tarjeta frecuente agrega una unidad de la presentación configurada.
 - Escanear varias veces la misma presentación incrementa su cantidad.
 - El carrito se conserva en el navegador por workspace, usuario y turno activo mientras no se confirma.

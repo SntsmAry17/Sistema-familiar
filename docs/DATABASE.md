@@ -197,6 +197,8 @@ Las relaciones utilizan claves compuestas `(workspace_id, id)` para impedir que 
 - `record_inventory_movement(jsonb)`: movimiento atómico con bloqueo del stock, idempotencia, conversiones, coste promedio y cambios de precio opcionales.
 - `get_inventory_summary(uuid)`: indicadores del panel; devuelve valor monetario solo a roles autorizados.
 - `claim_inventory_operation(...)`: uso interno para idempotencia.
+- `list_recharge_companies(uuid)`: compañías de recargas con sus denominaciones y paquetes (JSONB) para el POS.
+- `save_recharge_company(jsonb)`: creación/edición atómica de una compañía de recargas — crea el `digital_service` asociado con una presentación técnica no vendible, luego upserts de denominaciones (`recharge_denominations`: monto entregado + precio + estado + orden) y paquetes (`recharge_packages`: nombre + precio + descripción + vigencia + estado + orden). Las opciones omitidas quedan `inactive`, nunca se borran.
 
 Todas validan `auth.uid()`, tipo de workspace, rol y relaciones antes de escribir.
 
