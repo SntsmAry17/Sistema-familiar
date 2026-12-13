@@ -6,6 +6,7 @@ import { WorkspaceLayout } from './WorkspaceLayout';
 import type { WorkspaceOutletContext } from './workspaceContext';
 import type { WorkspaceType } from '../../types';
 import { StoreScannerProvider } from '../store/ScannerContext';
+import { StoreCashProvider } from '../store/CashContext';
 import { StoreNav } from '../store/StoreNav';
 
 export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
@@ -44,7 +45,9 @@ export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
 
   return type === 'store' ? (
     <StoreScannerProvider workspace={workspace} role={membership.role}>
-      {content}
+      <StoreCashProvider workspace={workspace} role={membership.role}>
+        {content}
+      </StoreCashProvider>
     </StoreScannerProvider>
   ) : content;
 }
