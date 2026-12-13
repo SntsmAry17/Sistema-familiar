@@ -1,26 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  ArrowLeftRight,
-  BarChart3,
   Boxes,
-  Calculator,
   ChevronDown,
   ClipboardList,
   History,
-  Landmark,
   LayoutDashboard,
-  Lock,
   ListTodo,
-  PackagePlus,
   PanelLeftClose,
   PanelLeftOpen,
   ReceiptText,
   ScanBarcode,
+  Settings,
   ShoppingCart,
   Store,
   Tags,
-  Truck,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -47,30 +41,13 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const DIRECT_ITEMS: NavItem[] = [
+  { to: '/app/tienda/catalogo', label: 'Inventario', icon: Boxes },
+  { to: '/app/tienda/caja', label: 'Caja y fondos', icon: Wallet },
+  { to: '/app/tienda/agenda', label: 'Agenda', icon: ClipboardList },
+];
+
 const GROUPS: NavGroup[] = [
-  {
-    id: 'inventory',
-    label: 'Inventario',
-    icon: Boxes,
-    items: [
-      { to: '/app/tienda/catalogo', label: 'Catálogo', icon: Tags },
-      { to: '/app/tienda/existencias', label: 'Agregar existencias', icon: PackagePlus, manageOnly: true },
-      { to: '/app/tienda/categorias', label: 'Categorías', icon: ListTodo, manageOnly: true },
-      { to: '/app/tienda/historial', label: 'Historial', icon: History },
-    ],
-  },
-  {
-    id: 'cash',
-    label: 'Caja y fondos',
-    icon: Wallet,
-    items: [
-      { to: '/app/tienda/caja', label: 'Resumen de cuentas', icon: Landmark },
-      { to: '/app/tienda/caja/movimientos', label: 'Entradas y retiros', icon: Calculator, manageOnly: true, cashOnly: true },
-      { to: '/app/tienda/caja/transferencias', label: 'Transferencias', icon: ArrowLeftRight, manageOnly: true, cashOnly: true },
-      { to: '/app/tienda/caja/arqueo', label: 'Arqueo y cierre', icon: Lock },
-      { to: '/app/tienda/caja/historial', label: 'Historial monetario', icon: History },
-    ],
-  },
   {
     id: 'sales',
     label: 'Ventas',
@@ -81,32 +58,22 @@ const GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'agenda',
-    label: 'Agenda comercial',
-    icon: ClipboardList,
+    id: 'settings',
+    label: 'Configuración',
+    icon: Settings,
     items: [
-      { to: '/app/tienda/agenda', label: 'Pendientes', icon: ListTodo },
-      { to: '/app/tienda/pendiente/compras', label: 'Lista de compras', icon: ShoppingCart, pending: true },
-    ],
-  },
-  {
-    id: 'future',
-    label: 'Módulos futuros',
-    icon: Truck,
-    items: [
-      { to: '/app/tienda/pendiente/distribuidores', label: 'Distribuidores', icon: Truck, pending: true },
-      { to: '/app/tienda/pendiente/contabilidad', label: 'Contabilidad', icon: Calculator, pending: true },
-      { to: '/app/tienda/pendiente/estadisticas', label: 'Estadísticas', icon: BarChart3, pending: true },
+      { to: '/app/tienda/categorias', label: 'Categorías y unidades', icon: Tags, manageOnly: true },
+      { to: '/app/tienda/pos/tarjetas', label: 'Tarjetas de venta', icon: ListTodo, manageOnly: true },
     ],
   },
 ];
 
 function storedGroups(): Record<string, boolean> {
   try {
-    const stored = window.localStorage.getItem('store-nav-groups-v2');
-    return stored ? JSON.parse(stored) as Record<string, boolean> : { inventory: true, cash: true, sales: true };
+    const stored = window.localStorage.getItem('store-nav-groups-v3');
+    return stored ? JSON.parse(stored) as Record<string, boolean> : { sales: true, settings: true };
   } catch {
-    return { inventory: true, cash: true, sales: true };
+    return { sales: true, settings: true };
   }
 }
 
@@ -124,7 +91,7 @@ export function StoreNav({ role }: { role: WorkspaceRole }) {
   }, [collapsed]);
 
   useEffect(() => {
-    window.localStorage.setItem('store-nav-groups-v2', JSON.stringify(openGroups));
+    window.localStorage.setItem('store-nav-groups-v3', JSON.stringify(openGroups));
   }, [openGroups]);
 
   const groups = useMemo(() => GROUPS.map((group) => ({
@@ -177,6 +144,7 @@ export function StoreNav({ role }: { role: WorkspaceRole }) {
               <ShoppingCart size={18} aria-hidden />
               <span>Nueva venta</span>
             </NavLink>
+            {DIRECT_ITEMS.map(renderLink)}
           </div>
           {groups.map((group) => {
             const open = effectiveCollapsed ? false : (openGroups[group.id] ?? false);

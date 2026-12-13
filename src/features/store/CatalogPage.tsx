@@ -137,7 +137,12 @@ export function CatalogPage() {
           <h2>Productos</h2>
           <p className="muted">Búsqueda por texto, voz o escáner de códigos.</p>
         </div>
-        {canManage ? <Link className="button button-primary" to="/app/tienda/catalogo/nuevo">Nuevo producto</Link> : null}
+        <div className="cash-actions">
+          {canManage ? <Link className="button button-secondary" to="/app/tienda/existencias">Agregar existencias</Link> : null}
+          {canManage ? <Link className="button button-secondary" to="/app/tienda/categorias">Categorías</Link> : null}
+          <Link className="button button-secondary" to="/app/tienda/historial">Historial</Link>
+          {canManage ? <Link className="button button-primary" to="/app/tienda/catalogo/nuevo">Nuevo producto</Link> : null}
+        </div>
       </header>
 
       {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para consultar el catálogo.</Alert> : null}

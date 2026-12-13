@@ -1,29 +1,32 @@
 :root {
   color-scheme: light;
-  --color-bg: #f3f6f7;
-  --color-surface: #ffffff;
-  --color-surface-muted: #eef4f4;
-  --color-text: #17252b;
-  --color-muted: #63747b;
-  --color-border: #dbe4e6;
-  --color-primary: #0f766e;
-  --color-primary-dark: #0b5f59;
-  --color-primary-soft: #def3f1;
-  --color-danger: #b42318;
-  --color-danger-soft: #fff1f0;
-  --color-success: #067647;
-  --color-success-soft: #ecfdf3;
-  --color-warning: #b54708;
-  --color-warning-soft: #fff7e8;
-  --color-store: #0f766e;
+  --color-bg: #e8ece9;
+  --color-surface: #f8f9f6;
+  --color-surface-muted: #edf3ee;
+  --color-text: #26352f;
+  --color-muted: #66766e;
+  --color-border: #d2dcd6;
+  --color-primary: #176b62;
+  --color-primary-dark: #21443e;
+  --color-primary-soft: #dcebe3;
+  --color-sidebar: #21443e;
+  --color-sidebar-muted: #b9cdc4;
+  --color-sidebar-text: #f3f7f4;
+  --color-danger: #b54747;
+  --color-danger-soft: #f8e9e9;
+  --color-success: #34795d;
+  --color-success-soft: #dcebe3;
+  --color-warning: #b7791f;
+  --color-warning-soft: #f6ead3;
+  --color-store: #176b62;
   --color-family: #6d5bd0;
   --color-personal: #b45309;
-  --radius: 14px;
-  --radius-small: 10px;
-  --shadow: 0 10px 28px rgba(20, 40, 44, 0.07);
+  --radius: 12px;
+  --radius-small: 9px;
+  --shadow: 0 8px 22px rgba(33, 68, 62, 0.08);
   --header-height: 60px;
-  --sidebar-width: 248px;
-  --sidebar-collapsed: 68px;
+  --sidebar-width: 232px;
+  --sidebar-collapsed: 64px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -61,7 +64,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 3px solid rgba(15, 118, 110, 0.22);
+  outline: 3px solid rgba(23, 107, 98, 0.24);
   outline-offset: 2px;
 }
 
@@ -1009,13 +1012,13 @@ th {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 24px 44px;
+  padding: 18px 22px 36px;
   scrollbar-width: thin;
 }
 
 .store-page {
   display: grid;
-  gap: 20px;
+  gap: 18px;
   width: 100%;
 }
 
@@ -1035,8 +1038,9 @@ th {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background: var(--color-sidebar);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--color-sidebar-text);
   transition: width 160ms ease;
 }
 
@@ -1046,9 +1050,9 @@ th {
   justify-content: space-between;
   gap: 8px;
   min-height: 52px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   padding: 0 12px;
-  color: var(--color-store);
+  color: var(--color-sidebar-text);
   flex: 0 0 auto;
 }
 
@@ -1067,8 +1071,8 @@ th {
   height: 34px;
   border: 0;
   border-radius: 9px;
-  background: var(--color-surface-muted);
-  color: var(--color-store);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-sidebar-text);
   cursor: pointer;
 }
 
@@ -1096,7 +1100,7 @@ th {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--color-muted);
+  color: var(--color-sidebar-muted);
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: 700;
@@ -1114,8 +1118,8 @@ th {
 .store-sidebar nav a:hover,
 .store-sidebar nav a.active,
 .store-group-title:hover {
-  background: var(--color-primary-soft);
-  color: var(--color-store);
+  background: rgba(220, 235, 227, 0.16);
+  color: var(--color-sidebar-text);
 }
 
 .store-sale-link {
@@ -1131,7 +1135,7 @@ th {
 }
 
 .store-nav-group {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding-top: 6px;
   margin-top: 6px;
 }
@@ -1199,7 +1203,7 @@ th {
 
 .scanner-panel {
   flex: 0 0 auto;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding: 10px 12px;
 }
 
@@ -1207,7 +1211,7 @@ th {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--color-muted);
+  color: var(--color-sidebar-muted);
   font-size: 0.84rem;
   font-weight: 700;
 }
@@ -1219,7 +1223,7 @@ th {
 .scanner-settings {
   display: grid;
   gap: 8px;
-  color: var(--color-muted);
+  color: var(--color-sidebar-muted);
   font-size: 0.78rem;
   font-weight: 700;
   margin-top: 8px;
@@ -1240,8 +1244,10 @@ th {
 .scanner-settings select {
   width: 100%;
   min-height: 32px;
-  border: 1px solid var(--color-border);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-sidebar-text);
   padding: 0 8px;
 }
 
@@ -1277,6 +1283,19 @@ th {
 
 .metric-card small {
   color: var(--color-muted);
+}
+
+.summary-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+
+.text-danger {
+  color: var(--color-danger);
 }
 
 .dashboard-sale-action {

@@ -12,22 +12,19 @@ import { formatMoney } from '../../lib/inventory';
 import { CASH_ACCOUNT_LABELS } from '../../lib/pos';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
-  fetchCashAccounts,
-  fetchCashSessions,
   fetchDebts,
   fetchProductRequests,
   fetchSales,
 } from '../../services/commercialService';
 import { fetchInventorySummary, readableError } from '../../services/inventoryService';
-import type { CashAccount, CashSessionWithAccount, CustomerDebt, InventorySummary, ProductRequest, SaleSummary } from '../../types';
+import type { CustomerDebt, InventorySummary, ProductRequest, SaleSummary } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { StoreShell } from './StoreShell';
+import { useStoreCash } from './CashContext';
 
 interface DashboardData {
   summary: InventorySummary | null;
   sales: SaleSummary[];
-  accounts: CashAccount[];
-  sessions: CashSessionWithAccount[];
   debts: CustomerDebt[];
   requests: ProductRequest[];
 }
@@ -36,6 +33,7 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 
 export function StorePage() {
   const { workspace } = useWorkspaceOutletContext();
+  const cash = useStoreCash();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,13 +48,11 @@ export function StorePage() {
     void Promise.all([
       fetchInventorySummary(workspace.id),
       fetchSales(workspace.id, { dateFrom: todayKey(), pageSize: 500 }),
-      fetchCashAccounts(workspace.id),
-      fetchCashSessions(workspace.id, true),
       fetchDebts(workspace.id, true),
       fetchProductRequests(workspace.id),
-    ]).then(([summary, sales, accounts, sessions, debts, requests]) => {
+    ]).then(([summary, sales, debts, requests]) => {
       if (!active) return;
-      setData({ summary, sales: sales.sales, accounts, sessions, debts, requests });
+      setData({ summary, sales: sales.sales, debts, requests });
     }).catch((err: unknown) => {
       if (active) setError(readableError(err));
     }).finally(() => {
@@ -66,16 +62,16 @@ export function StorePage() {
   }, [workspace.id]);
 
   const todaySales = data?.sales.reduce((sum, sale) => sum + sale.total_amount, 0) ?? 0;
-  const salesAccountIds = new Set((data?.accounts ?? []).filter((account) => account.account_type === 'sales_drawer').map((account) => account.id));
-  const expectedCash = (data?.sessions ?? [])
-    .filter((session) => salesAccountIds.has(session.cash_account_id))
-    .reduce((sum, session) => sum + (session.expected_amount ?? session.cash_account?.current_balance ?? session.opening_amount), 0);
-  const distributorFund = (data?.accounts ?? [])
+  const expectedCash = cash.registers.reduce((sum, register) => sum + (register.expected_amount ?? register.current_balance), 0);
+  const distributorFund = cash.accounts
     .filter((account) => account.account_type === 'distributor_fund')
     .reduce((sum, account) => sum + account.current_balance, 0);
   const receivables = data?.debts.reduce((sum, debt) => sum + debt.remaining_amount, 0) ?? 0;
-  const openSession = data?.sessions.find((session) => session.status === 'open');
+  const openSession = cash.activeSession;
+  const occupiedRegisters = cash.registers.filter((register) => register.cash_session_id && register.controlled_by !== null && register.controlled_by !== cash.userId);
+  const releasedRegisters = cash.registers.filter((register) => register.cash_session_id && register.controlled_by === null);
   const pendingRequests = data?.requests.filter((request) => request.status === 'active') ?? [];
+  const pageLoading = loading || cash.loading;
 
   return (
     <StoreShell>
@@ -85,23 +81,29 @@ export function StorePage() {
             <p className="eyebrow">{new Date().toLocaleDateString('es-SV', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
             <h2>Panel de la tienda</h2>
             <p className="muted">
-              {openSession ? `Caja abierta: ${openSession.cash_account?.name ?? 'Caja de ventas'}` : 'La caja está cerrada.'}
+              {openSession
+                ? `Turno activo: ${openSession.cash_account?.name ?? 'Caja de ventas'} · ${cash.userName}`
+                : occupiedRegisters.length > 0
+                  ? `${occupiedRegisters.length} caja${occupiedRegisters.length === 1 ? '' : 's'} en uso por otro operador.`
+                  : releasedRegisters.length > 0
+                    ? `${releasedRegisters.length} turno${releasedRegisters.length === 1 ? '' : 's'} liberado${releasedRegisters.length === 1 ? '' : 's'}; puedes tomar control desde Caja y fondos.`
+                    : 'No tienes un turno abierto.'}
             </p>
           </div>
-          <span className={`badge ${openSession ? 'stock-available' : 'stock-low'}`}>{openSession ? 'Caja abierta' : 'Caja cerrada'}</span>
+          <span className={`badge ${openSession ? 'stock-available' : 'stock-low'}`}>{openSession ? 'Mi turno abierto' : 'Sin turno propio'}</span>
         </header>
 
         {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para activar el panel comercial.</Alert> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
-        {loading ? <Loading label="Cargando jornada…" /> : null}
+        {pageLoading ? <Loading label="Cargando jornada…" /> : null}
 
-        {!loading ? (
+        {!pageLoading ? (
           <>
             <Link className="card dashboard-sale-action" to="/app/tienda/venta">
               <div>
                 <p className="eyebrow" style={{ color: 'rgba(255,255,255,.78)' }}>Atención al cliente</p>
                 <h3>Iniciar una nueva venta</h3>
-                <p className="muted">Cobra con tarjetas rápidas, escáner, pagos mixtos o saldo pendiente.</p>
+                <p className="muted">Cobra con tarjetas rápidas, escáner, efectivo o saldo pendiente.</p>
               </div>
               <span className="button"><ShoppingCart size={20} aria-hidden /> Iniciar nueva venta</span>
             </Link>
@@ -149,7 +151,7 @@ export function StorePage() {
             </div>
 
             <section className="summary-grid" aria-label="Cuentas configuradas">
-              {data?.accounts.map((account) => (
+              {cash.accounts.map((account) => (
                 <Card key={account.id} className="metric-card"><strong>{formatMoney(account.current_balance)}</strong><small>{account.name}</small><span className="badge">{CASH_ACCOUNT_LABELS[account.account_type]}</span></Card>
               ))}
             </section>
