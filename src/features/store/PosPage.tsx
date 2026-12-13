@@ -30,10 +30,12 @@ import {
   fetchSaleDetail,
   fetchTileSaleFrequencies,
   fetchRechargeCompanies,
+  fetchRechargeOperations,
   openCashDay,
   openQuickDay,
   openVirtualShift,
   registerEbalanceMovement,
+  setRechargeOperationStatus,
   savePosTile,
 } from '../../services/commercialService';
 import {
@@ -49,6 +51,7 @@ import type {
   PosTileShape,
   RechargeCompany,
   RechargeDenomination,
+  RechargeOperation,
   RechargePackage,
   SaleDetail,
   SalePaymentInput,
@@ -115,6 +118,8 @@ export function PosPage() {
   const [rechargeKind, setRechargeKind] = useState<'balance' | 'packages'>('balance');
   const [ebalanceForm, setEbalanceForm] = useState({ open: false, kind: 'purchase' as 'purchase' | 'bonus' | 'adjustment', amount: '', cost: '', payCash: true, reason: '' });
   const [ebalanceBusy, setEbalanceBusy] = useState(false);
+  const [rechargeOps, setRechargeOps] = useState<RechargeOperation[]>([]);
+  const [rechargeOpsBusy, setRechargeOpsBusy] = useState(false);
   const [cart, setCart] = useState<PosCartLine[]>(() => loadCart(workspace.id, cash.userId, sessionCartKey));
   const [search, setSearch] = useState('');
   const [scanWaitingForSession, setScanWaitingForSession] = useState(false);
@@ -198,6 +203,32 @@ export function PosPage() {
     }
     setCart((current) => addCartLine(current, product, presentation));
   }, []);
+
+  const refreshRechargeOps = useCallback(async () => {
+    try {
+      setRechargeOps(await fetchRechargeOperations(workspace.id, 'pending'));
+    } catch {
+      setRechargeOps([]);
+    }
+  }, [workspace.id]);
+
+  useEffect(() => {
+    if (rechargeModalOpen) void refreshRechargeOps();
+  }, [rechargeModalOpen, refreshRechargeOps]);
+
+  const resolveRechargeOp = useCallback(async (operation: RechargeOperation, status: 'confirmed' | 'failed') => {
+    setRechargeOpsBusy(true);
+    setError(null);
+    try {
+      await setRechargeOperationStatus({ workspace_id: workspace.id, operation_id: operation.id, status });
+      setRechargeOps((current) => current.filter((item) => item.id !== operation.id));
+      setNotice(status === 'confirmed' ? 'Recarga confirmada.' : 'Recarga marcada como fallida.');
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setRechargeOpsBusy(false);
+    }
+  }, [workspace.id]);
 
   const addRechargeOption = useCallback((company: RechargeCompany, option: RechargeDenomination | RechargePackage, kind: 'balance' | 'packages') => {
     setError(null);
@@ -1127,6 +1158,21 @@ export function PosPage() {
                       <Button type="submit" disabled={ebalanceBusy}>{ebalanceBusy ? 'Guardando…' : 'Registrar movimiento'}</Button>
                     </div>
                   </form>
+                ) : null}
+                {rechargeOps.length ? (
+                  <div className="recharge-pending">
+                    <h4>Recargas por confirmar</h4>
+                    {rechargeOps.map((operation) => (
+                      <div key={operation.id} className="recharge-pending-row">
+                        <span>{operation.option_label}</span>
+                        <span className="muted">{formatMoney(operation.sale_price)}</span>
+                        <span className="button-row">
+                          <Button variant="secondary" disabled={rechargeOpsBusy} onClick={() => void resolveRechargeOp(operation, 'confirmed')}>Confirmada</Button>
+                          <Button variant="ghost" disabled={rechargeOpsBusy} onClick={() => void resolveRechargeOp(operation, 'failed')}>Falló</Button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 ) : null}
                 {rechargeKind === 'balance' ? (
                   <div className="recharge-option-grid">

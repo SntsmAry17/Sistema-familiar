@@ -31,6 +31,7 @@ interface RechargePackageForm {
   id?: string;
   name: string;
   price: string;
+  ebalance: string;
   description: string;
   validity: string;
   enabled: boolean;
@@ -207,6 +208,7 @@ export function ProductFormPage() {
             id: option.id,
             name: option.name,
             price: String(option.sale_price),
+            ebalance: String(option.ebalance_amount ?? 0),
             description: option.description ?? '',
             validity: option.validity ?? '',
             enabled: option.status === 'active',
@@ -422,7 +424,7 @@ export function ProductFormPage() {
         setError('Completa el monto entregado en todas las opciones de saldo.');
         return;
       }
-      if (rechargePackages.some((option) => !option.name.trim() || !option.price.trim() || !Number.isFinite(Number(option.price)) || Number(option.price) < 0)) {
+      if (rechargePackages.some((option) => !option.name.trim() || !option.price.trim() || !Number.isFinite(Number(option.price)) || Number(option.price) < 0 || (option.ebalance.trim() !== '' && (!Number.isFinite(Number(option.ebalance)) || Number(option.ebalance) < 0)))) {
         setError('Completa el nombre y el precio de venta en todos los paquetes.');
         return;
       }
@@ -452,6 +454,7 @@ export function ProductFormPage() {
           id: option.id,
           name: option.name.trim(),
           sale_price: Number(option.price),
+          ebalance_amount: option.ebalance.trim() === '' ? 0 : Number(option.ebalance),
           description: option.description.trim() || null,
           validity: option.validity.trim() || null,
           status: (option.enabled ? 'active' : 'inactive') as EntityStatus,
@@ -727,15 +730,16 @@ export function ProductFormPage() {
                 <section className="card form-section-flat">
                   <div className="pos-section-heading">
                     <div><h3>Paquetes disponibles</h3><p className="muted">Configura nombre, precio, descripción y vigencia de cada paquete.</p></div>
-                    <Button type="button" variant="secondary" onClick={() => setRechargePackages((current) => [...current, { name: '', price: '', description: '', validity: '', enabled: true }])}>Añadir paquete</Button>
+                    <Button type="button" variant="secondary" onClick={() => setRechargePackages((current) => [...current, { name: '', price: '', ebalance: '', description: '', validity: '', enabled: true }])}>Añadir paquete</Button>
                   </div>
                   {rechargePackages.length ? (
-                    <div className="presentation-table"><table><thead><tr><th>Activo</th><th>Nombre</th><th>Precio</th><th>Descripción</th><th>Vigencia</th><th /></tr></thead><tbody>
+                    <div className="presentation-table"><table><thead><tr><th>Activo</th><th>Nombre</th><th>Precio</th><th>Saldo que consume</th><th>Descripción</th><th>Vigencia</th><th /></tr></thead><tbody>
                       {rechargePackages.map((option, index) => (
                         <tr key={option.id ?? index}>
                           <td><input aria-label="Paquete activo" type="checkbox" checked={option.enabled} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} /></td>
                           <td><input value={option.name} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} placeholder="Datos + minutos" /></td>
                           <td><input type="number" min="0" step="0.01" value={option.price} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} /></td>
+                          <td><input type="number" min="0" step="0.01" value={option.ebalance} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ebalance: event.target.value } : item))} placeholder="0.00" title="Saldo electrónico que consume este paquete" /></td>
                           <td><input value={option.description} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Opcional" /></td>
                           <td><input value={option.validity} onChange={(event) => setRechargePackages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, validity: event.target.value } : item))} placeholder="Ej. 7 días" /></td>
                           <td>{!option.id ? <button type="button" className="button button-ghost button-small" onClick={() => setRechargePackages((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button> : <span className="muted">{option.enabled ? 'Editable' : 'Inactivo'}</span>}</td>

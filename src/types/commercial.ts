@@ -320,6 +320,7 @@ export interface RechargePackage {
   presentation_id: string | null;
   name: string;
   sale_price: number;
+  ebalance_amount: number;
   description: string | null;
   validity: string | null;
   status: EntityStatus;
@@ -337,6 +338,24 @@ export interface RechargeCompany {
   ebalance: number;
   denominations: RechargeDenomination[];
   packages: RechargePackage[];
+}
+
+export type RechargeOperationStatus = 'pending' | 'confirmed' | 'failed' | 'reverted';
+
+export interface RechargeOperation {
+  id: string;
+  workspace_id: string;
+  recharge_company_id: string;
+  sale_id: string;
+  kind: 'balance' | 'package';
+  option_label: string;
+  amount_delivered: number | null;
+  sale_price: number;
+  ebalance_consumed: number;
+  status: RechargeOperationStatus;
+  notes: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }
 
 export interface RegisterEbalanceMovementPayload {

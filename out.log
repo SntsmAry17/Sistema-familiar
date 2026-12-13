@@ -1,0 +1,1 @@
+psql:<stdin>:39: NOTICE:  policy "recharge_operations_select_policy" for relation "public.recharge_operations" does not exist, skipping

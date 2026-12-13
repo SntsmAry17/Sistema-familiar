@@ -44,6 +44,7 @@ import type {
   ProductInventory,
   ProductPresentation,
   RechargeCompany,
+  RechargeOperation,
   RegisterEbalanceMovementPayload,
   SaveRechargeCompanyPayload,
 } from '../types';
@@ -526,6 +527,29 @@ export async function saveRechargeCompany(payload: SaveRechargeCompanyPayload): 
 
 export async function registerEbalanceMovement(payload: RegisterEbalanceMovementPayload): Promise<{ movement_id: string }> {
   return rpc('register_ebalance_movement', { p_payload: payload });
+}
+
+export async function fetchRechargeOperations(workspaceId: string, status?: string): Promise<RechargeOperation[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('recharge_operations')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (status) query = query.eq('status', status);
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as RechargeOperation[];
+}
+
+export async function setRechargeOperationStatus(payload: {
+  workspace_id: string;
+  operation_id: string;
+  status: 'confirmed' | 'failed' | 'reverted';
+  notes?: string;
+}): Promise<void> {
+  await rpc('set_recharge_operation_status', { p_payload: payload });
 }
 
 async function hydrateTileProducts(workspaceId: string, tiles: ProductPosTile[]): Promise<ProductPosTile[]> {
