@@ -102,6 +102,14 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `get_finance_summary` incluye `store_contributions` (aportaciones Tienda→Familia del periodo) y `get_family_store_consumption` lista el consumo familiar de mercancía valorado al coste conocido (sin venta ficticia ni salida monetaria); tarjetas dedicadas en el inicio familiar junto a acciones rápidas.
 - Categorías de gasto/ingreso sembradas en los espacios familiares y personales existentes (Alimentación, Vivienda, Servicios, Educación, Transporte, Salud, Compras, Otros; Salario, Aportación de tienda/integrante, Ingreso externo, Otros ingresos).
 
+## Interfaz y navegación (revisión Fase 14)
+
+- **Tienda**: Inicio prioriza jornada/efectivo/fondos/cajas/acciones; Inventario es el catálogo con fichas internas; Caja y fondos agrupa efectivo general, jornada, cajas virtuales y fondos con acciones según estado; Ventas = Historial + Cuentas por cobrar (devoluciones y abonos dentro del detalle); Compras agrupa proveedores/pedidos/compras/CXP; Contabilidad y Estadísticas con pestañas y selector de periodo; Configuración con categorías-unidades, tarjetas, respaldos, diagnóstico, usuarios y accesos.
+- **Familia/Personal**: mismo diseño (Inicio, Movimientos, Cuentas, Ahorros, Obligaciones/Compromisos).
+- **Formularios**: motivos opcionales salvo diferencias de arqueo; guard global que evita que la rueda del ratón altere campos numéricos.
+- **Estados**: `Loading`, `Alert`, mensajes de sin-registros/sin-acceso en todas las páginas; acciones destructivas diferenciadas (desactivar, cancelar, reiniciar con confirmación escrita).
+- **Pendientes para fase 16**: revisión visual en dispositivos reales (tablet/teléfono), tema oscuro y preferencias por usuario (§14.15 viable, no priorizado), atajos de teclado ampliados, actualización entre dispositivos (realtime Supabase evaluable), prueba de restauración de respaldo.
+
 ## Respaldos, almacenamiento y diagnóstico
 
 - `workspace_backups`: snapshots JSONB por espacio con manifiesto (format_version, fecha, tipo, conteos de integridad) que cubre todas las tablas operativas; crear/descargar/eliminar desde Respaldos con permisos de gestión; sin secretos.
@@ -121,6 +129,14 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - Desactivación por `membership_status`/`profiles.status` bloquea operaciones conservando historial (todos los chequeos de permisos exigen `status='active'`).
 - Auth: login, recuperación y restablecimiento de contraseña (Supabase Auth), perfil con espacios y cierre de sesión. Invitación por correo = Edge Function pendiente (§1b de OWNER_FINAL_ACTIONS).
 - `AdminUsersPage` en Tienda → Configuración → Usuarios y accesos.
+
+## Interfaz y navegación (revisión Fase 14)
+
+- **Tienda**: Inicio prioriza jornada/efectivo/fondos/cajas/acciones; Inventario es el catálogo con fichas internas; Caja y fondos agrupa efectivo general, jornada, cajas virtuales y fondos con acciones según estado; Ventas = Historial + Cuentas por cobrar (devoluciones y abonos dentro del detalle); Compras agrupa proveedores/pedidos/compras/CXP; Contabilidad y Estadísticas con pestañas y selector de periodo; Configuración con categorías-unidades, tarjetas, respaldos, diagnóstico, usuarios y accesos.
+- **Familia/Personal**: mismo diseño (Inicio, Movimientos, Cuentas, Ahorros, Obligaciones/Compromisos).
+- **Formularios**: motivos opcionales salvo diferencias de arqueo; guard global que evita que la rueda del ratón altere campos numéricos.
+- **Estados**: `Loading`, `Alert`, mensajes de sin-registros/sin-acceso en todas las páginas; acciones destructivas diferenciadas (desactivar, cancelar, reiniciar con confirmación escrita).
+- **Pendientes para fase 16**: revisión visual en dispositivos reales (tablet/teléfono), tema oscuro y preferencias por usuario (§14.15 viable, no priorizado), atajos de teclado ampliados, actualización entre dispositivos (realtime Supabase evaluable), prueba de restauración de respaldo.
 
 ## Respaldos, almacenamiento y diagnóstico
 
