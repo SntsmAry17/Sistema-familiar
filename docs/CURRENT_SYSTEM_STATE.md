@@ -90,6 +90,9 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - Tipos de cuenta: efectivo, banco, ahorro, billetera digital (`digital_wallet`), otra. Metas: aportación (reserva) y `release_finance_goal` (liberación) — nunca crean saldo adicional. `reverse_finance_movement` genera asiento contrario enlazado conservando el original. `delete_finance_account` solo borra cuentas sin movimientos (con historial → desactivar).
 - `finance_simulations` + `run_finance_simulation`: plan de ahorro, remuneración desde utilidad de tienda, reducción de gastos.
 - Las pantallas provisionales fueron sustituidas por módulos operativos reales.
+- Metas de ahorro sin objetivo monetario obligatorio (`target_amount` nullable → tarjeta "Libre") ni fecha límite; presupuestos semanales, mensuales y personalizados (`period_kind` + `period_end`, nunca representan dinero adicional).
+- `get_finance_summary` incluye `store_contributions` (aportaciones Tienda→Familia del periodo) y `get_family_store_consumption` lista el consumo familiar de mercancía valorado al coste conocido (sin venta ficticia ni salida monetaria); tarjetas dedicadas en el inicio familiar junto a acciones rápidas.
+- Categorías de gasto/ingreso sembradas en los espacios familiares y personales existentes (Alimentación, Vivienda, Servicios, Educación, Transporte, Salud, Compras, Otros; Salario, Aportación de tienda/integrante, Ingreso externo, Otros ingresos).
 
 ## Entorno de pruebas, respaldos y diagnóstico
 

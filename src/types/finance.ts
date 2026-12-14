@@ -51,7 +51,7 @@ export interface FinanceGoal {
   id: string;
   workspace_id: string;
   name: string;
-  target_amount: number;
+  target_amount: number | null;
   current_amount: number;
   target_date: string | null;
   notes: string | null;
@@ -81,6 +81,8 @@ export interface FinanceBudget {
   workspace_id: string;
   category_id: string;
   period_month: string;
+  period_kind: 'weekly' | 'monthly' | 'custom';
+  period_end: string | null;
   limit_amount: number;
   notes: string | null;
   created_by: string;
@@ -94,8 +96,9 @@ export interface FinanceSummary {
   accounts: { id: string; name: string; account_type: FinanceAccountType; current_balance: number; status: EntityStatus }[];
   income_by_category: Record<string, number>;
   expense_by_category: Record<string, number>;
-  budgets: { category_name: string; limit_amount: number; spent_amount: number }[];
-  goals: { id: string; name: string; target_amount: number; current_amount: number; target_date: string | null; status: EntityStatus }[];
+  budgets: { category_name: string; limit_amount: number; spent_amount: number; period_kind: 'weekly' | 'monthly' | 'custom'; period_month: string; period_end: string | null }[];
+  goals: { id: string; name: string; target_amount: number | null; current_amount: number; target_date: string | null; status: EntityStatus }[];
+  store_contributions: number;
   obligations: { id: string; name: string; original_amount: number; paid_amount: number; due_date: string | null; frequency: string | null; status: EntityStatus }[];
 }
 

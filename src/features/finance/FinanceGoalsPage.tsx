@@ -60,7 +60,7 @@ export function FinanceGoalsPage() {
       await saveFinanceGoal({
         workspace_id: workspace.id,
         name,
-        target_amount: Number(targetAmount || 0),
+        target_amount: targetAmount ? Number(targetAmount) : undefined,
         target_date: targetDate || undefined,
       });
       setNotice('Meta creada.');
@@ -130,7 +130,7 @@ export function FinanceGoalsPage() {
               <h3>Nueva meta</h3>
               <form onSubmit={submit}>
                 <Field label="Nombre" htmlFor="fg-name"><input id="fg-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
-                <Field label="Monto objetivo" htmlFor="fg-target"><input id="fg-target" type="number" min="0.01" step="0.01" value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} required /></Field>
+                <Field label="Monto objetivo (opcional)" htmlFor="fg-target"><input id="fg-target" type="number" min="0.01" step="0.01" value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} /></Field>
                 <Field label="Fecha objetivo" htmlFor="fg-date"><input id="fg-date" type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} /></Field>
                 <Button type="submit">Crear meta</Button>
               </form>
@@ -143,10 +143,10 @@ export function FinanceGoalsPage() {
                 <li key={goal.id}>
                   <div>
                     <strong>{goal.name}</strong>
-                    <span>{formatMoney(goal.current_amount)} de {formatMoney(goal.target_amount)}{goal.target_date ? ` · ${goal.target_date}` : ''}</span>
-                    <div className="stats-bar"><span style={{ width: `${Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100))}%` }} /></div>
+                    <span>{formatMoney(goal.current_amount)}{goal.target_amount != null ? ` de ${formatMoney(goal.target_amount)}` : ' · sin objetivo'}{goal.target_date ? ` · ${goal.target_date}` : ''}</span>
+                    {goal.target_amount != null ? <div className="stats-bar"><span style={{ width: `${Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100))}%` }} /></div> : null}
                   </div>
-                  <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span>
+                  {goal.target_amount != null ? <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span> : <span className="badge">Libre</span>}
                   {canWrite && goal.status === 'active' ? (
                     <div className="button-row">
                       <Button type="button" variant="secondary" onClick={() => { setContributeId(goal.id); setContributeMode('contribute'); }}>Aportar</Button>

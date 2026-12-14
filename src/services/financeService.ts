@@ -124,6 +124,8 @@ export async function saveFinanceBudget(input: {
   workspace_id: string;
   category_id: string;
   period_month?: string;
+  period_kind?: 'weekly' | 'monthly' | 'custom';
+  period_end?: string;
   limit_amount: number;
   notes?: string;
 }): Promise<{ budget_id: string; period_month: string }> {
@@ -181,6 +183,20 @@ export async function reverseFinanceMovement(movementId: string, reason?: string
 
 export async function deleteFinanceAccount(accountId: string): Promise<Record<string, unknown>> {
   return rpc('delete_finance_account', { p_account_id: accountId });
+}
+
+export interface StoreConsumptionItem {
+  id: string;
+  occurred_at: string;
+  product_name: string;
+  quantity: number;
+  kind: string;
+  total_cost: number;
+  reason: string | null;
+}
+
+export async function fetchStoreConsumption(workspaceId: string): Promise<StoreConsumptionItem[]> {
+  return rpc('get_family_store_consumption', { p_workspace_id: workspaceId });
 }
 
 export async function fetchFinanceObligations(workspaceId: string, activeOnly = false): Promise<FinanceObligation[]> {

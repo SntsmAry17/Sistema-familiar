@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Card, Loading } from '../../components/ui';
-import { formatMoney } from '../../lib/inventory';
+import { formatMoney, formatQuantity } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { fetchFinanceSummary } from '../../services/financeService';
+import { fetchFinanceSummary, fetchStoreConsumption, StoreConsumptionItem } from '../../services/financeService';
 import { readableError } from '../../services/inventoryService';
 import type { FinanceSummary } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
@@ -17,6 +18,7 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
 export function FinanceHomePage() {
   const { workspace } = useWorkspaceOutletContext();
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [consumption, setConsumption] = useState<StoreConsumptionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +30,9 @@ export function FinanceHomePage() {
     setLoading(true);
     try {
       setSummary(await fetchFinanceSummary(workspace.id));
+      if (workspace.type === 'family') {
+        setConsumption(await fetchStoreConsumption(workspace.id).catch(() => []));
+      }
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -53,6 +58,14 @@ export function FinanceHomePage() {
       {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para usar las finanzas.</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       {loading ? <Loading label="Cargando resumen…" /> : null}
+
+      <div className="button-row">
+        <Link to="./movimientos" relative="path">Agregar ingreso</Link>
+        <Link to="./movimientos" relative="path">Registrar gasto</Link>
+        <Link to="./metas" relative="path">Agregar ahorro</Link>
+        <Link to="./transferencias" relative="path">Transferir</Link>
+        <Link to="./obligaciones" relative="path">Registrar pago</Link>
+      </div>
 
       {summary && !loading ? (
         <div className="settings-grid">
@@ -80,6 +93,7 @@ export function FinanceHomePage() {
                 <li key={name}><div><strong>{name}</strong></div><span>{formatMoney(total)}</span></li>
               ))}
               <li><div><strong>Neto del período</strong></div><span className="badge">{formatMoney(totalIncome - totalExpense)}</span></li>
+              {summary.store_contributions > 0 ? <li><div><strong>Aportaciones desde Tienda</strong><span>Incluidas en los ingresos</span></div><span className="badge">{formatMoney(summary.store_contributions)}</span></li> : null}
             </ul>
           </Card>
           <Card>
@@ -105,10 +119,10 @@ export function FinanceHomePage() {
                 <li key={goal.id}>
                   <div>
                     <strong>{goal.name}</strong>
-                    <span>{formatMoney(goal.current_amount)} de {formatMoney(goal.target_amount)}</span>
-                    <div className="stats-bar"><span style={{ width: `${Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100))}%` }} /></div>
+                    <span>{formatMoney(goal.current_amount)}{goal.target_amount != null ? ` de ${formatMoney(goal.target_amount)}` : ' · sin objetivo'}</span>
+                    {goal.target_amount != null ? <div className="stats-bar"><span style={{ width: `${Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100))}%` }} /></div> : null}
                   </div>
-                  <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span>
+                  {goal.target_amount != null ? <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span> : <span className="badge">Libre</span>}
                 </li>
               ))}
               {summary.goals.length === 0 ? <li><div><strong>Sin metas definidas</strong></div></li> : null}
@@ -129,6 +143,23 @@ export function FinanceHomePage() {
               {summary.obligations.length === 0 ? <li><div><strong>Sin obligaciones pendientes</strong></div></li> : null}
             </ul>
           </Card>
+          {workspace.type === 'family' ? (
+            <Card>
+              <h3>Consumo familiar desde Tienda</h3>
+              <ul className="entity-list">
+                {consumption.map((item) => (
+                  <li key={item.id}>
+                    <div>
+                      <strong>{item.product_name}</strong>
+                      <span>{formatQuantity(item.quantity)} · {item.occurred_at.slice(0, 10)}{item.reason ? ` · ${item.reason}` : ''}</span>
+                    </div>
+                    <span className="badge">{item.total_cost > 0 ? formatMoney(item.total_cost) : 'Sin coste'}</span>
+                  </li>
+                ))}
+                {consumption.length === 0 ? <li><div><strong>Sin consumos recientes</strong><span>Mercancía de Tienda usada por la familia</span></div></li> : null}
+              </ul>
+            </Card>
+          ) : null}
         </div>
       ) : null}
     </div>

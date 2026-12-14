@@ -21,6 +21,9 @@ export function FinanceBudgetsPage() {
   const [spent, setSpent] = useState<Record<string, number>>({});
   const [categoryId, setCategoryId] = useState('');
   const [periodMonth, setPeriodMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [periodKind, setPeriodKind] = useState<'weekly' | 'monthly' | 'custom'>('monthly');
+  const [periodEnd, setPeriodEnd] = useState('');
+  const [periodStart, setPeriodStart] = useState('');
   const [limitAmount, setLimitAmount] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +63,9 @@ export function FinanceBudgetsPage() {
       await saveFinanceBudget({
         workspace_id: workspace.id,
         category_id: categoryId,
-        period_month: `${periodMonth}-01`,
+        period_month: periodKind === 'custom' ? periodStart : `${periodMonth}-01`,
+        period_kind: periodKind,
+        period_end: periodKind === 'custom' ? periodEnd : undefined,
         limit_amount: Number(limitAmount || 0),
       });
       setNotice('Presupuesto guardado.');
@@ -97,7 +102,21 @@ export function FinanceBudgetsPage() {
                   </select>
                 </Field>
                 {categories.length === 0 ? <Alert tone="info">Crea primero una categoría de gasto.</Alert> : null}
-                <Field label="Mes" htmlFor="fb-month"><input id="fb-month" type="month" value={periodMonth} onChange={(event) => setPeriodMonth(event.target.value)} required /></Field>
+                <Field label="Tipo de periodo" htmlFor="fb-kind">
+                  <select id="fb-kind" value={periodKind} onChange={(event) => setPeriodKind(event.target.value as 'weekly' | 'monthly' | 'custom')}>
+                    <option value="weekly">Semanal</option>
+                    <option value="monthly">Mensual</option>
+                    <option value="custom">Personalizado</option>
+                  </select>
+                </Field>
+                {periodKind === 'custom' ? (
+                  <>
+                    <Field label="Desde" htmlFor="fb-start"><input id="fb-start" type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} required /></Field>
+                    <Field label="Hasta" htmlFor="fb-end"><input id="fb-end" type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} required /></Field>
+                  </>
+                ) : (
+                  <Field label={periodKind === 'weekly' ? 'Semana que inicia en' : 'Mes'} htmlFor="fb-month"><input id="fb-month" type={periodKind === 'weekly' ? 'date' : 'month'} value={periodMonth} onChange={(event) => setPeriodMonth(event.target.value)} required /></Field>
+                )}
                 <Field label="Límite" htmlFor="fb-limit"><input id="fb-limit" type="number" min="0.01" step="0.01" value={limitAmount} onChange={(event) => setLimitAmount(event.target.value)} required /></Field>
                 <Button type="submit" disabled={!categoryId}>Guardar presupuesto</Button>
               </form>
