@@ -694,3 +694,15 @@ export interface AccountingSummary {
   receivables_pending: number;
   payables_pending: number;
 }
+
+export interface SalesStatistics {
+  from: string;
+  to: string;
+  sales_count: number;
+  sales_total: number;
+  average_ticket: number;
+  top_products: { name: string; quantity: number; revenue: number }[];
+  sales_by_day: { day: string; sales: number; total: number }[];
+  sales_by_hour: { hour: number; sales: number; total: number }[];
+  payments_by_method: Record<string, number>;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
+  BarChart3,
   Bell,
   Boxes,
   ChevronDown,
@@ -76,6 +77,7 @@ const GROUPS: NavGroup[] = [
       { to: '/app/tienda/compras', label: 'Compras', icon: PackagePlus, manageOnly: true },
       { to: '/app/tienda/cuentas-por-pagar', label: 'Cuentas por pagar', icon: HandCoins, manageOnly: true },
       { to: '/app/tienda/contabilidad', label: 'Contabilidad', icon: ReceiptText },
+      { to: '/app/tienda/estadisticas', label: 'Estadísticas', icon: BarChart3 },
     ],
   },
   {

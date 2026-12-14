@@ -59,6 +59,7 @@ import type {
   SaveSupplierOrderPayload,
   ReceiveSupplierOrderPayload,
   AccountingSummary,
+  SalesStatistics,
   Purchase,
   PurchaseItem,
 } from '../types';
@@ -874,4 +875,19 @@ export async function fetchAccountingSummary(
   });
   throwIfError(error);
   return data as AccountingSummary;
+}
+
+export async function fetchSalesStatistics(
+  workspaceId: string,
+  from?: string,
+  to?: string,
+): Promise<SalesStatistics> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_sales_statistics', {
+    p_workspace_id: workspaceId,
+    p_from: from || null,
+    p_to: to || null,
+  });
+  throwIfError(error);
+  return data as SalesStatistics;
 }

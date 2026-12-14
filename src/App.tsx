@@ -28,6 +28,7 @@ import { PurchasesPage } from './features/store/PurchasesPage';
 import { SupplierDebtsPage } from './features/store/SupplierDebtsPage';
 import { SupplierOrdersPage } from './features/store/SupplierOrdersPage';
 import { AccountingPage } from './features/store/AccountingPage';
+import { StatisticsPage } from './features/store/StatisticsPage';
 import { PendingFeaturePage } from './features/store/PendingFeaturePage';
 import { FamilyPage } from './features/family/FamilyPage';
 import { PersonalPage } from './features/personal/PersonalPage';
@@ -73,6 +74,7 @@ export default function App() {
               <Route path="cuentas-por-pagar" element={<SupplierDebtsPage />} />
               <Route path="pedidos" element={<SupplierOrdersPage />} />
               <Route path="contabilidad" element={<AccountingPage />} />
+              <Route path="estadisticas" element={<StatisticsPage />} />
               <Route path="pos/tarjetas" element={<PosTilesPage />} />
               <Route path="pendiente/:feature" element={<PendingFeaturePage />} />
               <Route path="catalogo" element={<CatalogPage />} />
