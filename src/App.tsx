@@ -39,6 +39,7 @@ import { FinanceObligationsPage } from './features/finance/FinanceObligationsPag
 import { FinanceCategoriesPage } from './features/finance/FinanceCategoriesPage';
 import { FinanceTransfersPage } from './features/finance/FinanceTransfersPage';
 import { FinanceSimulationsPage } from './features/finance/FinanceSimulationsPage';
+import { BackupPage } from './features/finance/BackupPage';
 
 export default function App() {
   useEffect(() => {
@@ -91,6 +92,7 @@ export default function App() {
               <Route path="existencias" element={<StockEntryPage />} />
               <Route path="categorias" element={<CategoriesPage />} />
               <Route path="historial" element={<HistoryPage />} />
+              <Route path="respaldos" element={<BackupPage key="store-backups" />} />
             </Route>
             <Route path="/app/familia" element={<WorkspaceRoute type="family" />}>
               <Route index element={<FinanceHomePage key="family-home" />} />
@@ -102,6 +104,7 @@ export default function App() {
               <Route path="categorias" element={<FinanceCategoriesPage key="family-categories" />} />
               <Route path="transferencias" element={<FinanceTransfersPage key="family-transfers" />} />
               <Route path="simulaciones" element={<FinanceSimulationsPage key="family-simulations" />} />
+              <Route path="respaldos" element={<BackupPage key="family-backups" />} />
             </Route>
             <Route path="/app/personal" element={<WorkspaceRoute type="personal" />}>
               <Route index element={<FinanceHomePage key="personal-home" />} />
@@ -113,6 +116,7 @@ export default function App() {
               <Route path="categorias" element={<FinanceCategoriesPage key="personal-categories" />} />
               <Route path="transferencias" element={<FinanceTransfersPage key="personal-transfers" />} />
               <Route path="simulaciones" element={<FinanceSimulationsPage key="personal-simulations" />} />
+              <Route path="respaldos" element={<BackupPage key="personal-backups" />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/app" replace />} />

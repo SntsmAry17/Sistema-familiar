@@ -16,6 +16,7 @@ import type {
   FinanceSummary,
   FinanceSimulation,
   FinanceSimulationKind,
+  WorkspaceBackup,
 } from '../types';
 
 function requireSupabase() {
@@ -261,4 +262,27 @@ export async function runFinanceSimulation(input: {
   params: Record<string, unknown>;
 }): Promise<{ simulation_id: string; result: Record<string, unknown> }> {
   return rpc('run_finance_simulation', input);
+}
+
+export async function fetchWorkspaceBackups(workspaceId: string): Promise<WorkspaceBackup[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('workspace_backups')
+    .select('id, workspace_id, label, created_by, created_at')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false });
+  throwIfError(error);
+  return (data ?? []) as WorkspaceBackup[];
+}
+
+export async function createWorkspaceBackup(workspaceId: string, label?: string): Promise<{ backup_id: string; label: string }> {
+  return rpc('create_workspace_backup', { workspace_id: workspaceId, label });
+}
+
+export async function downloadWorkspaceBackup(backupId: string): Promise<Record<string, unknown>> {
+  return rpc('get_workspace_backup', { p_backup_id: backupId });
+}
+
+export async function deleteWorkspaceBackup(backupId: string): Promise<void> {
+  await rpc('delete_workspace_backup', { p_backup_id: backupId });
 }

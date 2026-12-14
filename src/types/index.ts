@@ -89,3 +89,11 @@ export interface AuthContextValue {
 export * from './inventory';
 export * from './commercial';
 export * from './finance';
+
+export interface WorkspaceBackup {
+  id: string;
+  workspace_id: string;
+  label: string;
+  created_by: string;
+  created_at: string;
+}

@@ -49,6 +49,7 @@ export function FinanceNav({ role, workspace }: { role: WorkspaceRole; workspace
     { to: `${base}/obligaciones`, label: 'Obligaciones', icon: HandCoins },
     { to: `${base}/transferencias`, label: 'Con la tienda', icon: ArrowLeftRight },
     { to: `${base}/simulaciones`, label: 'Simulaciones', icon: PiggyBank },
+    { to: `${base}/respaldos`, label: 'Respaldos', icon: Tags },
     { to: `${base}/categorias`, label: 'Categorías', icon: Tags },
   ];
 
