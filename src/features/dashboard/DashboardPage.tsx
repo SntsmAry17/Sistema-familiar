@@ -1,10 +1,14 @@
+import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Store, Users, UserRound, ArrowRight, type LucideIcon } from 'lucide-react';
+import { Store, Users, UserRound, ArrowRight, FlaskConical, type LucideIcon } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
-import { Card } from '../../components/ui';
+import { Alert, Button, Card, Field } from '../../components/ui';
 import { useAuth } from '../auth/AuthContext';
-import { canAccessWorkspaceType, getWorkspaceForType } from '../../lib/access';
+import { canAccessWorkspaceType, clearTestWorkspaces, getWorkspaceForType } from '../../lib/access';
 import { getWorkspaceRoleLabel, getHouseholdRoleLabel } from '../../lib/labels';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { createTestWorkspace, resetTestWorkspace } from '../../services/accessService';
+import { readableError } from '../../services/inventoryService';
 import type { WorkspaceType } from '../../types';
 
 const workspaceCards: Array<{
@@ -41,10 +45,66 @@ function firstName(displayName: string): string {
   return displayName.trim().split(/\s+/)[0] ?? displayName;
 }
 
+const TEST_TYPE_LABELS: Record<string, string> = {
+  store: 'Tienda de pruebas',
+  family: 'Familia de pruebas',
+  personal: 'Personal de pruebas',
+};
+
+const TEST_TYPE_PATHS: Record<string, string> = {
+  store: '/app/tienda',
+  family: '/app/familia',
+  personal: '/app/personal',
+};
+
 export function DashboardPage() {
-  const { user, profile, householdMemberships, workspaces, workspaceMemberships } = useAuth();
+  const { user, profile, householdMemberships, workspaces, workspaceMemberships, refreshContext } = useAuth();
   const accessContext = { workspaces, workspaceMemberships };
   const displayName = profile?.display_name ?? user?.email ?? 'Usuario';
+  const isAdmin = householdMemberships.some((membership) => membership.role === 'admin' && membership.status === 'active');
+  const testWorkspaces = workspaces.filter((workspace) => workspace.is_test && workspace.status === 'active');
+  const [testType, setTestType] = useState<'store' | 'family' | 'personal'>('store');
+  const [testName, setTestName] = useState('');
+  const [testError, setTestError] = useState<string | null>(null);
+  const [testNotice, setTestNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    clearTestWorkspaces();
+  }, []);
+
+  const createTest = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setTestError(null);
+    setBusy(true);
+    try {
+      await createTestWorkspace(supabase, testType, testName || undefined);
+      setTestNotice('Espacio de pruebas creado.');
+      setTestName('');
+      await refreshContext();
+    } catch (err) {
+      setTestError(readableError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetTest = async (workspaceId: string, workspaceName: string) => {
+    if (!supabase) return;
+    if (!window.confirm(`Reiniciar «${workspaceName}»? Se borrarán sus datos operativos conservando la configuración.`)) return;
+    setTestError(null);
+    setBusy(true);
+    try {
+      await resetTestWorkspace(supabase, workspaceId);
+      setTestNotice('Espacio de pruebas reiniciado.');
+      await refreshContext();
+    } catch (err) {
+      setTestError(readableError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <AppLayout>
@@ -88,6 +148,41 @@ export function DashboardPage() {
             );
           })}
         </div>
+
+        {isAdmin && isSupabaseConfigured ? (
+          <section className="membership-summary" aria-label="Entorno de pruebas">
+            <h2><FlaskConical size={18} aria-hidden /> Entorno de pruebas</h2>
+            <p className="muted">Espacios aislados para probar sin afectar los datos reales. El reinicio borra los datos operativos conservando la configuración.</p>
+            {testError ? <Alert tone="error">{testError}</Alert> : null}
+            {testNotice ? <Alert tone="success">{testNotice}</Alert> : null}
+            <ul className="entity-list">
+              {testWorkspaces.map((workspace) => (
+                <li key={workspace.id}>
+                  <div>
+                    <strong>{workspace.name}</strong>
+                    <span>{TEST_TYPE_LABELS[workspace.type] ?? workspace.type}</span>
+                  </div>
+                  <div className="button-row">
+                    <Link className="button button-secondary" to={`${TEST_TYPE_PATHS[workspace.type]}?ws=${workspace.id}`}>Entrar</Link>
+                    <Button type="button" variant="secondary" disabled={busy} onClick={() => void resetTest(workspace.id, workspace.name)}>Reiniciar</Button>
+                  </div>
+                </li>
+              ))}
+              {testWorkspaces.length === 0 ? <li><div><strong>Sin espacios de pruebas</strong><span>Crea uno para ensayar operaciones sin riesgo.</span></div></li> : null}
+            </ul>
+            <form className="button-row" onSubmit={createTest}>
+              <Field label="Tipo" htmlFor="test-type">
+                <select id="test-type" value={testType} onChange={(event) => setTestType(event.target.value as 'store' | 'family' | 'personal')}>
+                  <option value="store">Tienda</option>
+                  <option value="family">Familia</option>
+                  <option value="personal">Personal</option>
+                </select>
+              </Field>
+              <Field label="Nombre" htmlFor="test-name"><input id="test-name" value={testName} onChange={(event) => setTestName(event.target.value)} placeholder="Espacio de pruebas" /></Field>
+              <Button type="submit" variant="secondary" disabled={busy}>Crear espacio de pruebas</Button>
+            </form>
+          </section>
+        ) : null}
 
         {householdMemberships.length > 0 ? (
           <section className="membership-summary" aria-label="Membresías familiares">

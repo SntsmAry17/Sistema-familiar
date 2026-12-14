@@ -1,7 +1,7 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../components/ui';
 import { useAuth } from '../auth/AuthContext';
-import { getWorkspaceMembership, getWorkspaceForType } from '../../lib/access';
+import { getWorkspaceMembership, getWorkspaceForType, setTestWorkspace } from '../../lib/access';
 import { WorkspaceLayout } from './WorkspaceLayout';
 import type { WorkspaceOutletContext } from './workspaceContext';
 import type { WorkspaceType } from '../../types';
@@ -12,6 +12,11 @@ import { FinanceNav } from '../finance/FinanceNav';
 
 export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
   const { user, workspaces, workspaceMemberships } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requested = searchParams.get('ws');
+  if (requested && workspaces.some((workspace) => workspace.id === requested && workspace.is_test)) {
+    setTestWorkspace(type, requested);
+  }
   const accessContext = { workspaces, workspaceMemberships };
   const workspace = getWorkspaceForType(accessContext, type, user?.id);
   const membership = workspace ? getWorkspaceMembership(accessContext, workspace.id) : undefined;

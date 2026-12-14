@@ -41,7 +41,7 @@ export async function fetchAccessContext(
   if (workspaceIds.length > 0) {
     const workspaceResult = await client
       .from('workspaces')
-      .select('id, household_id, owner_user_id, type, name, status, created_at, updated_at')
+      .select('id, household_id, owner_user_id, type, name, status, is_test, created_at, updated_at')
       .in('id', workspaceIds);
 
     if (workspaceResult.error) throw workspaceResult.error;
@@ -54,4 +54,24 @@ export async function fetchAccessContext(
     workspaceMemberships,
     workspaces,
   };
+}
+
+export async function createTestWorkspace(
+  client: SupabaseClient,
+  type: 'store' | 'family' | 'personal',
+  name?: string,
+): Promise<string> {
+  const { data, error } = await client.rpc('create_test_workspace', {
+    p_type: type,
+    p_name: name ?? null,
+  });
+  if (error) throw error;
+  return (data as { workspace_id: string }).workspace_id;
+}
+
+export async function resetTestWorkspace(client: SupabaseClient, workspaceId: string): Promise<void> {
+  const { error } = await client.rpc('reset_test_workspace', {
+    p_workspace_id: workspaceId,
+  });
+  if (error) throw error;
 }

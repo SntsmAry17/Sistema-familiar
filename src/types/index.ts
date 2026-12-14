@@ -49,6 +49,7 @@ export interface Workspace {
   type: WorkspaceType;
   name: string;
   status: EntityStatus;
+  is_test: boolean;
   created_at: string;
   updated_at: string;
 }
