@@ -102,6 +102,14 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `get_finance_summary` incluye `store_contributions` (aportaciones Tienda→Familia del periodo) y `get_family_store_consumption` lista el consumo familiar de mercancía valorado al coste conocido (sin venta ficticia ni salida monetaria); tarjetas dedicadas en el inicio familiar junto a acciones rápidas.
 - Categorías de gasto/ingreso sembradas en los espacios familiares y personales existentes (Alimentación, Vivienda, Servicios, Educación, Transporte, Salud, Compras, Otros; Salario, Aportación de tienda/integrante, Ingreso externo, Otros ingresos).
 
+## Usuarios y accesos
+
+- `list_household_users`: miembros del hogar con correo, estado, rol de hogar, fecha de alta y accesos por espacio (admin de hogar o de espacio).
+- `save_workspace_membership`: alta/edición/desactivación de acceso por espacio; solo admin del hogar o del propio espacio (anti-escalamiento); protege al último administrador activo; los espacios personales solo admiten a su propietario.
+- Desactivación por `membership_status`/`profiles.status` bloquea operaciones conservando historial (todos los chequeos de permisos exigen `status='active'`).
+- Auth: login, recuperación y restablecimiento de contraseña (Supabase Auth), perfil con espacios y cierre de sesión. Invitación por correo = Edge Function pendiente (§1b de OWNER_FINAL_ACTIONS).
+- `AdminUsersPage` en Tienda → Configuración → Usuarios y accesos.
+
 ## Entorno de pruebas, respaldos y diagnóstico
 
 - `workspaces.is_test` + `create_test_workspace` / `reset_test_workspace` (borrado completo por módulo, solo en espacios de prueba; guardas `is_test`).

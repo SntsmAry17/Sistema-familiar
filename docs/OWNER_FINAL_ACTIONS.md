@@ -36,9 +36,17 @@ Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
 | 25 | `20270108000000_space_integration.sql` |
 | 26 | `20270109000000_statistics.sql` |
 | 27 | `20270110000000_store_simulations.sql` |
+| 28 | `20270111000000_user_admin.sql` |
 
 Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 "Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).
+
+## 1b. Configuración de autenticación y correo (Fase 11)
+
+- **Edge Function `invite-user`** (pendiente de desplegar): recibir `{ email, display_name, accesses: [{workspace_id, role}] }`, validar que el llamante es admin del hogar o del espacio, crear el usuario con `auth.admin.inviteUserByEmail` (service_role SOLO en la función, nunca en el frontend), registrar `household_memberships` + `workspace_memberships` y devolver el estado de la invitación.
+- **Plantillas y URLs de Supabase Auth**: configurar Site URL, redirect URLs (login, `/reset-password`), plantillas de invitación y recuperación, SMTP propio si se desea remitente personalizado.
+- **Revocar sesiones**: posible vía `auth.admin.signOut(user_id)` en la misma Edge Function o desde el dashboard de Supabase; no requiere código adicional.
+- Las acciones actuales (alta de acceso, cambio de rol, desactivar/reactivar) ya funcionan con `save_workspace_membership`; la invitación real por correo requiere la Edge Function anterior.
 
 ## 2. Despliegue del frontend
 

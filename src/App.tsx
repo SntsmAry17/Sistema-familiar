@@ -42,6 +42,7 @@ import { FinanceTransfersPage } from './features/finance/FinanceTransfersPage';
 import { FinanceSimulationsPage } from './features/finance/FinanceSimulationsPage';
 import { BackupPage } from './features/finance/BackupPage';
 import { DiagnosticsPage } from './features/finance/DiagnosticsPage';
+import { AdminUsersPage } from './features/store/AdminUsersPage';
 import { InventoryToolsPage } from './features/store/InventoryToolsPage';
 
 export default function App() {
@@ -99,6 +100,7 @@ export default function App() {
               <Route path="historial" element={<HistoryPage />} />
               <Route path="respaldos" element={<BackupPage key="store-backups" />} />
               <Route path="diagnostico" element={<DiagnosticsPage key="store-diagnostics" />} />
+              <Route path="administracion" element={<AdminUsersPage />} />
             </Route>
             <Route path="/app/familia" element={<WorkspaceRoute type="family" />}>
               <Route index element={<FinanceHomePage key="family-home" />} />

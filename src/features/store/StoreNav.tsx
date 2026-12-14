@@ -89,6 +89,7 @@ const GROUPS: NavGroup[] = [
       { to: '/app/tienda/pos/tarjetas', label: 'Tarjetas de venta', icon: ListTodo, manageOnly: true },
       { to: '/app/tienda/respaldos', label: 'Respaldos', icon: Boxes, manageOnly: true },
       { to: '/app/tienda/diagnostico', label: 'Diagnóstico', icon: Activity, manageOnly: true },
+      { to: '/app/tienda/administracion', label: 'Usuarios y accesos', icon: UserRound, manageOnly: true },
     ],
   },
 ];
