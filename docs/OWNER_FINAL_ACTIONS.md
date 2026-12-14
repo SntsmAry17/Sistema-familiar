@@ -1,0 +1,59 @@
+# Acciones pendientes del propietario (acumulado para fase 16)
+
+Registro consolidado de intervenciones que solo puede ejecutar el propietario.
+No ejecutar antes de la fase 16 salvo autorización expresa.
+
+## 1. Migraciones pendientes en Supabase (orden exacto)
+
+Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
+
+| # | Archivo |
+|---|---|
+| 1 | `20261215000000_mandatory_pos_tiles.sql` |
+| 2 | `20261216000000_shared_store_cash.sql` |
+| 3 | `20261217000000_grain_open_stock.sql` |
+| 4 | `20261218000000_recharge_ebalance.sql` |
+| 5 | `20261219000000_recharge_package_consumption.sql` |
+| 6 | `20261220000000_suppliers_purchases.sql` |
+| 7 | `20261221000000_supplier_orders.sql` |
+| 8 | `20261222000000_accounting.sql` |
+| 9 | `20261223000000_sales_statistics.sql` |
+| 10 | `20261224000000_finance_core.sql` |
+| 11 | `20261225000000_inter_space_transfers.sql` |
+| 12 | `20261226000000_finance_simulations.sql` |
+| 13 | `20261227000000_test_environment.sql` |
+| 14 | `20261228000000_shared_cash_reuse.sql` |
+| 15 | `20261229000000_workspace_backups.sql` |
+| 16 | `20261230000000_diagnostics.sql` |
+
+Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
+"Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).
+
+## 2. Despliegue del frontend
+
+- Desplegar el build de Vite (`npm run build` → `dist/`) en el hosting elegido
+  (Vercel/Netlify plan gratuito recomendado; ver `docs/SETUP_AND_DEPLOYMENT.md`).
+- Configurar variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en el hosting
+  (mismos valores que `.env.local`).
+- Desplegar frontend y migraciones juntos: `list_recharge_companies` cambió de firma
+  (frontend viejo + migraciones nuevas = error hasta redesplegar).
+
+## 3. Verificación funcional con usuarios reales
+
+- Jornada completa: apertura con saldo anterior, dos turnos, ventas, devolución,
+  cierre de turno y de jornada, venta rápida, reapertura.
+- Roles: un `store_cashier` no puede registrar compras de saldo ni abrir cajas de otros.
+- Recarga real: comprar saldo, vender denominación y paquete, confirmar operación.
+- Compra a proveedor con deuda y abono; pedido → recepción.
+- Transferencia Tienda → Familia con la jornada cerrada.
+- Crear espacio de pruebas, poblarlo, reiniciarlo; verificar que los datos reales quedan intactos.
+- Crear y descargar un respaldo JSON por espacio.
+- Concurrencia: dos dispositivos vendiendo el mismo grano suelto y la misma recarga.
+
+## 4. Opcional (post-producción)
+
+- Dominio propio y HTTPS.
+- Instalación PWA en dispositivos (manifest ya incluido).
+- Revisión de costes: Supabase free tier + hosting gratuito.
+- Invitar a los integrantes del hogar con sus roles (`household_memberships`,
+  `workspace_memberships`).

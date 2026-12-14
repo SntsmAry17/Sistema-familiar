@@ -103,3 +103,5 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - Migraciones probadas en PostgreSQL 16 real (cadena completa + escenarios integrados de jornada, grano y recarga).
 - `npm run typecheck`, `npm run test -- --run` (35 tests), `npm run build` — todos limpios.
 - RPCs de fases 4–15 verificados en PostgreSQL 16 real (compra con deuda y abono, pedido→recepción, resumen contable, finanzas, transferencias, simulaciones, reset de prueba, respaldo, diagnóstico).
+- Cadena completa de 23 migraciones ejecutada desde cero en base limpia (`pgtest_clean`) sin errores; 67/67 tablas con RLS habilitado, 89 políticas.
+- Acciones del propietario consolidadas en `docs/OWNER_FINAL_ACTIONS.md`.
