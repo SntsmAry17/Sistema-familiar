@@ -5,17 +5,27 @@ begin;
 
 create extension if not exists pgcrypto;
 
-create type public.cash_account_type as enum (
+do $$
+begin
+  create type public.cash_account_type as enum (
   'sales_drawer',
   'distributor_fund',
   'reserve',
   'bank',
   'other'
 );
+exception when duplicate_object then null;
+end $$;
 
-create type public.cash_session_status as enum ('open', 'closed');
+do $$
+begin
+  create type public.cash_session_status as enum ('open', 'closed');
+exception when duplicate_object then null;
+end $$;
 
-create type public.cash_movement_type as enum (
+do $$
+begin
+  create type public.cash_movement_type as enum (
   'manual_in',
   'manual_out',
   'transfer_in',
@@ -25,21 +35,35 @@ create type public.cash_movement_type as enum (
   'debt_collection',
   'adjustment'
 );
+exception when duplicate_object then null;
+end $$;
 
-create type public.sale_status as enum (
+do $$
+begin
+  create type public.sale_status as enum (
   'completed',
   'partially_returned',
   'returned'
 );
+exception when duplicate_object then null;
+end $$;
 
-create type public.sale_payment_method as enum (
+do $$
+begin
+  create type public.sale_payment_method as enum (
   'cash',
   'card',
   'transfer',
   'other'
 );
+exception when duplicate_object then null;
+end $$;
 
-create type public.customer_debt_status as enum ('pending', 'paid', 'cancelled');
+do $$
+begin
+  create type public.customer_debt_status as enum ('pending', 'paid', 'cancelled');
+exception when duplicate_object then null;
+end $$;
 
 alter table public.products
   add column pos_icon_key text not null default 'box',

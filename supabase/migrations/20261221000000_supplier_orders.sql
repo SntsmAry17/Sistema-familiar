@@ -2,7 +2,11 @@
 -- solicitado; al recibirse se convierte en compra (register_purchase) que sube
 -- el stock, descuenta el pago y genera deuda por el saldo pendiente.
 
-create type public.supplier_order_status as enum ('pending', 'ordered', 'received', 'cancelled');
+do $$
+begin
+  create type public.supplier_order_status as enum ('pending', 'ordered', 'received', 'cancelled');
+exception when duplicate_object then null;
+end $$;
 
 create table if not exists public.supplier_orders (
   id uuid primary key default gen_random_uuid(),

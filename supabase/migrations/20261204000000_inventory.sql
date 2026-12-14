@@ -4,13 +4,19 @@ create extension if not exists pgcrypto;
 create extension if not exists unaccent;
 create extension if not exists pg_trgm;
 
-create type public.inventory_item_type as enum (
+do $$
+begin
+  create type public.inventory_item_type as enum (
   'physical_discrete',
   'physical_divisible',
   'digital_service'
 );
+exception when duplicate_object then null;
+end $$;
 
-create type public.inventory_movement_type as enum (
+do $$
+begin
+  create type public.inventory_movement_type as enum (
   'initial_inventory',
   'stock_in',
   'adjustment_increase',
@@ -23,15 +29,25 @@ create type public.inventory_movement_type as enum (
   'lost',
   'physical_count'
 );
+exception when duplicate_object then null;
+end $$;
 
-create type public.inventory_cost_status as enum ('known', 'pending', 'free');
+do $$
+begin
+  create type public.inventory_cost_status as enum ('known', 'pending', 'free');
+exception when duplicate_object then null;
+end $$;
 
-create type public.inventory_cost_change_type as enum (
+do $$
+begin
+  create type public.inventory_cost_change_type as enum (
   'purchase_cost',
   'reference_cost',
   'average_cost',
   'valuation_correction'
 );
+exception when duplicate_object then null;
+end $$;
 
 create table public.inventory_units (
   id uuid primary key default gen_random_uuid(),

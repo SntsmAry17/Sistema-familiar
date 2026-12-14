@@ -3,8 +3,16 @@
 -- (ingreso/gasto/transferencia), presupuestos, metas de ahorro y
 -- obligaciones. Mismo esquema, aislamiento por workspace_id.
 
-create type public.finance_movement_kind as enum ('income', 'expense', 'transfer');
-create type public.finance_category_kind as enum ('income', 'expense');
+do $$
+begin
+  create type public.finance_movement_kind as enum ('income', 'expense', 'transfer');
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create type public.finance_category_kind as enum ('income', 'expense');
+exception when duplicate_object then null;
+end $$;
 
 create table if not exists public.finance_accounts (
   id uuid primary key default gen_random_uuid(),

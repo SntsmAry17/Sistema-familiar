@@ -2,12 +2,34 @@ begin;
 
 create extension if not exists pgcrypto;
 
-create type public.account_status as enum ('active', 'disabled');
-create type public.membership_status as enum ('active', 'inactive');
-create type public.entity_status as enum ('active', 'inactive');
-create type public.household_role as enum ('admin', 'member');
-create type public.workspace_type as enum ('store', 'family', 'personal');
-create type public.workspace_role as enum (
+do $$
+begin
+  create type public.account_status as enum ('active', 'disabled');
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create type public.membership_status as enum ('active', 'inactive');
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create type public.entity_status as enum ('active', 'inactive');
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create type public.household_role as enum ('admin', 'member');
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create type public.workspace_type as enum ('store', 'family', 'personal');
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  create type public.workspace_role as enum (
   'store_admin',
   'store_manager',
   'store_cashier',
@@ -16,6 +38,8 @@ create type public.workspace_role as enum (
   'family_viewer',
   'personal_owner'
 );
+exception when duplicate_object then null;
+end $$;
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
