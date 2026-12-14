@@ -14,6 +14,7 @@ import {
   type ProductDetail,
 } from '../../services/inventoryService';
 import type { EntityStatus, InventoryItemType, InventoryUnit, PosTileShape, PresentationInput, ProductCategory, ProductPosTile } from '../../types';
+import type { RechargeCompany } from '../../types/commercial';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { PosProductIcon } from './PosProductIcon';
 import { StoreShell } from './StoreShell';
@@ -121,6 +122,8 @@ export function ProductFormPage() {
   const [kind, setKind] = useState<ProductKind>('normal');
   const [serviceMode, setServiceMode] = useState<ServiceMode>('general');
   const [rechargeCompanyId, setRechargeCompanyId] = useState<string | undefined>();
+  const [rechargeCompanies, setRechargeCompanies] = useState<RechargeCompany[]>([]);
+  const [fundProviderId, setFundProviderId] = useState('');
   const [rechargeDenominations, setRechargeDenominations] = useState<RechargeDenominationForm[]>([]);
   const [rechargePackages, setRechargePackages] = useState<RechargePackageForm[]>([]);
   const [loading, setLoading] = useState(true);
@@ -167,9 +170,10 @@ export function ProductFormPage() {
       fetchUnits(workspace.id),
       id ? fetchProductDetail(workspace.id, id, canManage) : Promise.resolve(null),
       id ? fetchAllPosTiles(workspace.id) : Promise.resolve([]),
-      id ? fetchRechargeCompanies(workspace.id).catch(() => []) : Promise.resolve([]),
+      fetchRechargeCompanies(workspace.id).catch(() => []),
     ]).then(([categoryRows, unitRows, detail, tileRows, rechargeRows]) => {
       if (!active) return;
+      setRechargeCompanies(rechargeRows);
       setCategories(categoryRows);
       setUnits(unitRows);
       setCategoryId((current) => current || categoryRows[0]?.id || '');
@@ -198,6 +202,7 @@ export function ProductFormPage() {
         if (nextKind === 'service') {
           const rechargeCompany = rechargeRows.find((company) => company.product_id === detail.id);
           setRechargeCompanyId(rechargeCompany?.id);
+          setFundProviderId(rechargeCompany?.fund_provider_id ?? '');
           setServiceMode(rechargeCompany ? 'recharge' : 'general');
           setRechargeDenominations((rechargeCompany?.denominations ?? []).map((option) => ({
             id: option.id,
@@ -440,6 +445,7 @@ export function ProductFormPage() {
         brand: brand.trim() || undefined,
         aliases: aliases.split(',').map((alias) => alias.trim()).filter(Boolean),
         status,
+        fund_provider_id: fundProviderId || null,
         pos_icon_key: tile.icon,
         pos_color_key: tile.color,
         pos_shape: tile.shape,
@@ -709,6 +715,19 @@ export function ProductFormPage() {
 
             {kind === 'service' && serviceMode === 'recharge' ? (
               <>
+                <section className="card form-section-flat">
+                  <h3>Fondo electrónico</h3>
+                  <Field label="Fondo del que consume esta compañía" htmlFor="fund-provider">
+                    <select id="fund-provider" value={fundProviderId} onChange={(event) => setFundProviderId(event.target.value)}>
+                      <option value="">Fondo propio</option>
+                      {rechargeCompanies.filter((company) => company.id !== rechargeCompanyId && !company.fund_provider_id).map((company) => (
+                        <option key={company.id} value={company.id}>Fondo de {company.name}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <p className="muted">Al compartir fondo, las recargas de esta compañía descuentan del saldo de la otra sin duplicarlo.</p>
+                </section>
+
                 <section className="card form-section-flat">
                   <div className="pos-section-heading">
                     <div><h3>Recargas de saldo</h3><p className="muted">Montos de saldo que la compañía permite enviar; el cliente paga el mismo monto que recibe.</p></div>

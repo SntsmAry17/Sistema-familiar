@@ -56,7 +56,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 
 | Req | Alcance | Estado |
 |---|---|---|
-| §18–19 | Fondo electrónico compartido entre compañías / multi-proveedor, comisiones | PENDIENTE |
+| §18–19 | Fondo electrónico compartido entre compañías / multi-proveedor, comisiones | PEND-SUPABASE — `fund_provider_id` verificado en PG; multi-proveedor/comisiones pendientes |
 | §20–21 | Integración automática con operadora (hoy: confirmación manual) | PENDIENTE (bloqueado por API externa) |
 | §23 | Asignación de abonos a líneas concretas de la venta | PENDIENTE |
 | §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PEND-SUPABASE — migraciones `20261220`/`20261221` + páginas verificadas en PG |
@@ -72,8 +72,8 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §122–128 | Pruebas integradas específicas | Efectivo OK, granos OK, recargas OK, fiado parcial (devolución tras pago parcial: no ejecutada en PG) |
 | §129 | `npm run typecheck/test/build` | OK (35 tests) |
 | §131 | Verificación visual de pantallas | PENDIENTE (sin acceso a app desplegada) |
-| §141–146 | Configuración inicial, deudas históricas, importación CSV, precios masivos, duplicados | PENDIENTE |
-| §147–152 | Solicitudes de clientes (existe `product_requests` + agenda básica), conteo físico, correcciones, historial de actividad, resúmenes | PARCIAL (solicitudes existen; resto pendiente) |
+| §141–146 | Configuración inicial, deudas históricas, importación CSV, precios masivos, duplicados | PEND-SUPABASE — CSV/precios/duplicados verificados en PG; deudas históricas pendientes |
+| §147–152 | Solicitudes de clientes (existe `product_requests` + agenda básica), conteo físico, correcciones, historial de actividad, resúmenes | PARCIAL — conteo físico implementado (Inventario → Herramientas); historial de actividad pendiente |
 | §153–157 | Atajos, preferencias visuales, estados de carga, aviso de cambios sin guardar | PARCIAL (estados de carga OK; resto pendiente) |
 | §158–165 | Pérdida de conexión (idempotencia + "Comprobar venta" OK), despliegue, PWA | PARCIAL — base PWA (manifest+icono) OK; despliegue productivo pendiente |
 | §166–170 | Costes, estimación, diagnóstico, mantenimiento | PARCIAL — `get_workspace_diagnostics` + página OK en PG; costes/estimación documentados |
@@ -83,7 +83,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 
 ## Pruebas que el propietario debe ejecutar en Supabase real
 
-1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics, `20261231` open_stock_decrement_order.
+1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics, `20261231` open_stock_decrement_order, `20270101` inventory_tools.
 2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 15+, incluyendo `register_purchase`, `receive_supplier_order`, `get_accounting_summary`, `register_inter_space_transfer`, `run_finance_simulation`, `reset_test_workspace`, `create_workspace_backup`, `get_workspace_diagnostics`).
 3. Jornada completa con usuario real (§173): apertura con saldo anterior, dos turnos, ventas, devolución, cierre, venta rápida, reapertura.
 4. Roles: intentar `register_ebalance_movement` con `store_cashier` (debe fallar), vender con cajero (debe pasar).

@@ -336,6 +336,8 @@ export interface RechargeCompany {
   pos_color_key: string;
   pos_shape: PosTileShape;
   ebalance: number;
+  fund_provider_id: string | null;
+  fund_provider_name: string | null;
   denominations: RechargeDenomination[];
   packages: RechargePackage[];
 }
@@ -382,6 +384,7 @@ export interface SaveRechargeCompanyPayload {
   pos_icon_key?: string;
   pos_color_key?: string;
   pos_shape?: PosTileShape;
+  fund_provider_id?: string | null;
   denominations: Array<Omit<RechargeDenomination, 'id' | 'status' | 'sort_order' | 'presentation_id'> & Partial<RechargeDenomination>>;
   packages: Array<Omit<RechargePackage, 'id' | 'status' | 'sort_order' | 'description' | 'validity' | 'presentation_id'> & Partial<RechargePackage>>;
   change_reason?: string;

@@ -21,6 +21,7 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `20261229000000_workspace_backups.sql`
 - `20261230000000_diagnostics.sql`
 - `20261231000000_open_stock_decrement_order.sql`
+- `20270101000000_inventory_tools.sql`
 
 ## Efectivo físico: un solo fondo compartido
 
@@ -89,6 +90,12 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `get_workspace_diagnostics`: pendientes (CxC, CxP, pedidos, recargas, obligaciones), jornadas/turnos abiertos, sin stock, respaldos — visible en los tres espacios.
 - PWA básica: `manifest.webmanifest`, icono SVG, `theme-color`.
 
+## Fase 2 — verificaciones adicionales
+
+- `ensure_recharge_ebalance` resuelve `fund_provider_id`: reposición/venta vía compañía dependiente abona el fondo único del proveedor (verificado: depósito vía Movistar cayó en fondo Claro; `list_recharge_companies` muestra proveedor).
+- `bulk_update_prices`: actualiza presentaciones + historial en `product_price_changes`, idempotente.
+- `find_duplicate_products`: agrupa por nombre normalizado (y por código compartido, aunque la restricción única de barcodes lo hace improbable).
+
 ## Incidencias detectadas en la regresión de fase 1 (resueltas)
 
 - **ALTA — `complete_sale` fallaba al vender stock suelto cuando `open_quantity = quantity`**: el core rebajaba `quantity` antes que `open` y el check `open_within_total` abortaba. Además, un reintento idempotente devolvía la respuesta cacheada pero repetía consumo de saldo electrónico, `recharge_operations` y descuento de `open`. Corregido en `20261231000000`: retorno anticipado idempotente + descuento de `open` antes del core.
@@ -98,9 +105,9 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 
 - Integración automática con la operadora (la confirmación hoy es manual vía `recharge_operations`).
 - Las devoluciones de líneas de recarga no reponen el saldo electrónico (decisión deliberada; recuperación solo con confirmación del proveedor vía ajuste auditado).
-- Fondo electrónico compartido entre compañías y multi-proveedor: pendiente.
+- Fondo electrónico compartido entre compañías: **implementado** (`recharge_companies.fund_provider_id`, resolución interna en `ensure_recharge_ebalance`, selector en el formulario). Multi-proveedor externo: documentado, sin integración automática.
 - Restauración de respaldos (destructiva; exportación/lista/descarga/borrado operativos).
-- Importación CSV, precios masivos, fusión de duplicados, conteo físico asistido: pendientes.
+- Importación/exportación CSV, precios masivos (`bulk_update_prices` con historial), detección de duplicados (`find_duplicate_products`, sin fusión automática) y conteo físico asistido: implementados en Inventario → Herramientas. Fusión de duplicados: deliberadamente manual.
 - Despliegue productivo y pruebas autenticadas multiusuario: pendientes; ver `docs/REQUIREMENTS_TRACEABILITY.md`.
 - Aplicar las migraciones pendientes listadas arriba en Supabase.
 

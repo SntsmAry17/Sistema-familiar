@@ -464,3 +464,28 @@ export function productDisplay(product: CatalogProduct): string {
   const presentation = getPrimaryPresentation(product);
   return presentation ? `${product.name} · ${presentation.name}` : product.name;
 }
+
+export interface DuplicateGroup {
+  key: string;
+  match: 'name' | 'barcode';
+  products: { id: string; name: string; status: string }[];
+}
+
+export async function findDuplicateProducts(workspaceId: string): Promise<DuplicateGroup[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('find_duplicate_products', { p_workspace_id: workspaceId });
+  throwIfError(error);
+  return (data ?? []) as DuplicateGroup[];
+}
+
+export async function bulkUpdatePrices(payload: {
+  workspace_id: string;
+  updates: { presentation_id: string; sale_price: number }[];
+  reason?: string;
+  idempotency_key: string;
+}): Promise<{ updated: number }> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('bulk_update_prices', { p_payload: payload });
+  throwIfError(error);
+  return data as { updated: number };
+}

@@ -41,6 +41,7 @@ import { FinanceTransfersPage } from './features/finance/FinanceTransfersPage';
 import { FinanceSimulationsPage } from './features/finance/FinanceSimulationsPage';
 import { BackupPage } from './features/finance/BackupPage';
 import { DiagnosticsPage } from './features/finance/DiagnosticsPage';
+import { InventoryToolsPage } from './features/store/InventoryToolsPage';
 
 export default function App() {
   useEffect(() => {
@@ -90,6 +91,7 @@ export default function App() {
               <Route path="catalogo/nuevo" element={<ProductFormPage />} />
               <Route path="catalogo/:id" element={<ProductDetailPage />} />
               <Route path="catalogo/:id/editar" element={<ProductFormPage />} />
+              <Route path="catalogo/herramientas" element={<InventoryToolsPage />} />
               <Route path="existencias" element={<StockEntryPage />} />
               <Route path="categorias" element={<CategoriesPage />} />
               <Route path="historial" element={<HistoryPage />} />

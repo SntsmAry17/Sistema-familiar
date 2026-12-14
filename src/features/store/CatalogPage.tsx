@@ -139,6 +139,7 @@ export function CatalogPage() {
         </div>
         <div className="cash-actions">
           {canManage ? <Link className="button button-secondary" to="/app/tienda/existencias">Agregar existencias</Link> : null}
+          {canManage ? <Link className="button button-secondary" to="/app/tienda/catalogo/herramientas">Herramientas</Link> : null}
           {canManage ? <Link className="button button-secondary" to="/app/tienda/categorias">Categorías</Link> : null}
           <Link className="button button-secondary" to="/app/tienda/historial">Historial</Link>
           {canManage ? <Link className="button button-primary" to="/app/tienda/catalogo/nuevo">Nuevo producto</Link> : null}
