@@ -417,7 +417,7 @@ as $$
       from public.supplier_orders so
       left join public.suppliers s on s.id = so.supplier_id
       where so.workspace_id = p_workspace_id
-        and so.status in ('pending', 'ordered', 'partially_received')
+        and so.status::text in ('pending', 'ordered', 'partially_received')
     ), '[]'::jsonb)
   )
   where public.has_workspace_access(p_workspace_id);
