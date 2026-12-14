@@ -47,6 +47,7 @@ export function FinanceNav({ role, workspace }: { role: WorkspaceRole; workspace
     { to: `${base}/presupuestos`, label: 'Presupuestos', icon: ClipboardList },
     { to: `${base}/metas`, label: 'Metas y ahorros', icon: Target },
     { to: `${base}/obligaciones`, label: 'Obligaciones', icon: HandCoins },
+    { to: `${base}/transferencias`, label: 'Con la tienda', icon: ArrowLeftRight },
     { to: `${base}/categorias`, label: 'Categorías', icon: Tags },
   ];
 
