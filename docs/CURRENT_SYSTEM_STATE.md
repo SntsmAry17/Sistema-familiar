@@ -76,7 +76,10 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 
 ## Contabilidad y estadísticas
 
-- `get_accounting_summary(workspace, from, to)`: ventas brutas, COGS vía `inventory_movement_costs`, utilidad bruta, entradas/salidas por tipo (`coalesce(outflow_kind, movement_type)`), compras, CxC/CxP y saldo electrónico.
+- `get_accounting_summary(workspace, from, to)`: ventas brutas, devoluciones, ventas netas, COGS vía `inventory_movement_costs` (con `uncosted_items` cuando falta coste — nunca se asume cero), ganancia bruta, gastos operativos por categoría, resultado operativo estimado, entradas/salidas por tipo, compras, CxC/CxP, activos (efectivo compartido, cajones, fondos, inventario y saldo electrónico valorados) y obligaciones periódicas.
+- `AccountingPage` con secciones internas (resumen, ventas y cobros, gastos, costes y ganancias, flujo, activos y obligaciones, transferencias y retiros) y periodos día/semana/mes/año/rango en America/El_Salvador.
+- `store_expense_categories` (configurables, sembradas con Electricidad/Transporte/Limpieza/Mantenimiento/Servicios/Materiales/Otros; el formulario de salida en Caja permite categoría nueva que queda registrada) y `store_expense_obligations` (gasto periódico con frecuencia; el pago real vía `register_cash_outflow` avanza `next_due_date`, nunca descuenta automáticamente).
+- `reverse_cash_movement(movement_id, reason)`: corrección autorizada (admin/manager) que crea el asiento contrario enlazado (`reversal_of_movement_id`/`reversed_by_movement_id`) conservando el original.
 - `AccountingPage` en Tienda; `sales_statistics` + `StatisticsPage` (rankings, series y resúmenes de venta).
 
 ## Finanzas Familia / Personal

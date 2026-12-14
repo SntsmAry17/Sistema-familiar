@@ -9,6 +9,7 @@ import {
   closeVirtualShift,
   fetchCashMovements,
   fetchCashOperators,
+  fetchExpenseCategories,
   openCashDay,
   openVirtualShift,
   recordCashMovement,
@@ -26,6 +27,7 @@ import type {
   CashOperator,
   CashOutflowKind,
   CashRegisterOverview,
+  StoreExpenseCategory,
 } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { useStoreCash } from './CashContext';
@@ -84,6 +86,8 @@ export function CashPage({
   const [outflowAmount, setOutflowAmount] = useState('');
   const [outflowBeneficiary, setOutflowBeneficiary] = useState('');
   const [outflowDescription, setOutflowDescription] = useState('');
+  const [outflowCategory, setOutflowCategory] = useState('');
+  const [expenseCategories, setExpenseCategories] = useState<StoreExpenseCategory[]>([]);
   const [movementKind, setMovementKind] = useState<'manual_in' | 'manual_out' | 'transfer'>(initialMovementKind);
   const [sourceAccountId, setSourceAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
@@ -118,12 +122,14 @@ export function CashPage({
     }
     setLoadingMovements(true);
     try {
-      const [movementRows, operatorRows] = await Promise.all([
+      const [movementRows, operatorRows, categoryRows] = await Promise.all([
         fetchCashMovements(workspace.id, 100),
         canManage ? fetchCashOperators(workspace.id).catch(() => []) : Promise.resolve([]),
+        fetchExpenseCategories(workspace.id).catch(() => []),
       ]);
       setMovements(movementRows);
       setOperators(operatorRows);
+      setExpenseCategories(categoryRows);
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -284,6 +290,7 @@ export function CashPage({
         amount: Number(outflowAmount || 0),
         beneficiary: outflowBeneficiary,
         description: outflowDescription,
+        expense_category: outflowKind === 'business_expense' ? outflowCategory || undefined : undefined,
         cash_session_id: cash.activeSession?.id ?? null,
         idempotency_key: newIdempotencyKey(),
       });
@@ -580,6 +587,14 @@ export function CashPage({
                   <form onSubmit={submitOutflow} className="modal-form">
                     <Field label="Tipo de salida" htmlFor="outflow-kind"><select id="outflow-kind" value={outflowKind} onChange={(event) => setOutflowKind(event.target.value as CashOutflowKind)}>{Object.entries(CASH_OUTFLOW_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
                     <Field label="Monto" htmlFor="outflow-amount"><input id="outflow-amount" type="number" min="0.01" step="0.01" value={outflowAmount} onChange={(event) => setOutflowAmount(event.target.value)} required autoFocus /></Field>
+                    {outflowKind === 'business_expense' ? (
+                      <Field label="Categoría de gasto" htmlFor="outflow-category">
+                        <input id="outflow-category" list="expense-categories" value={outflowCategory} onChange={(event) => setOutflowCategory(event.target.value)} placeholder="Electricidad, Transporte…" />
+                        <datalist id="expense-categories">
+                          {expenseCategories.map((category) => <option key={category.id} value={category.name} />)}
+                        </datalist>
+                      </Field>
+                    ) : null}
                     <Field label="Beneficiario (opcional)" htmlFor="outflow-beneficiary"><input id="outflow-beneficiary" value={outflowBeneficiary} onChange={(event) => setOutflowBeneficiary(event.target.value)} placeholder="Proveedor, familiar, dueño…" /></Field>
                     <Field label="Descripción (opcional)" htmlFor="outflow-description"><input id="outflow-description" value={outflowDescription} onChange={(event) => setOutflowDescription(event.target.value)} placeholder="Para qué sale el dinero" /></Field>
                     <p className="muted">La salida descuenta del efectivo general disponible ({formatMoney(dayState?.available ?? 0)}).</p>

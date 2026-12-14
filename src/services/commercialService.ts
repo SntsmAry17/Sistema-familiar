@@ -66,6 +66,8 @@ import type {
   ProductSupplier,
   ReturnPurchasePayload,
   PurchaseList,
+  StoreExpenseCategory,
+  StoreExpenseObligation,
 } from '../types';
 
 function requireSupabase() {
@@ -233,6 +235,8 @@ export async function registerCashOutflow(payload: {
   amount: number;
   beneficiary?: string;
   description?: string;
+  expense_category?: string;
+  expense_obligation_id?: string;
   cash_session_id?: string | null;
   idempotency_key: string;
 }): Promise<{ cash_movement_id: string }> {
@@ -901,6 +905,37 @@ export async function returnPurchase(payload: ReturnPurchasePayload): Promise<Re
 
 export async function fetchPurchaseList(workspaceId: string): Promise<PurchaseList> {
   return rpc('get_purchase_list', { p_workspace_id: workspaceId });
+}
+
+export async function fetchExpenseCategories(workspaceId: string): Promise<StoreExpenseCategory[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('store_expense_categories')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'active')
+    .order('name');
+  throwIfError(error);
+  return (data ?? []) as StoreExpenseCategory[];
+}
+
+export async function fetchExpenseObligations(workspaceId: string): Promise<StoreExpenseObligation[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('store_expense_obligations')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('next_due_date', { ascending: true, nullsFirst: false });
+  throwIfError(error);
+  return (data ?? []) as StoreExpenseObligation[];
+}
+
+export async function saveExpenseObligation(payload: Record<string, unknown>): Promise<{ obligation_id: string }> {
+  return rpc('save_store_expense_obligation', payload);
+}
+
+export async function reverseCashMovement(movementId: string, reason?: string): Promise<Record<string, unknown>> {
+  return rpc('reverse_cash_movement', { p_movement_id: movementId, p_reason: reason ?? null });
 }
 
 export async function fetchAccountingSummary(

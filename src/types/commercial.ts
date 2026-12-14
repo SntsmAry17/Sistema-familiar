@@ -174,6 +174,9 @@ export interface CashMovement {
   cash_day_id: string | null;
   register_account_id: string | null;
   outflow_kind: CashOutflowKind | null;
+  expense_category: string | null;
+  reversal_of_movement_id: string | null;
+  reversed_by_movement_id: string | null;
   movement_type: CashMovementType;
   amount: number;
   related_account_id: string | null;
@@ -745,9 +748,15 @@ export interface AccountingSummary {
   to: string;
   sales_count: number;
   gross_sales: number;
+  returns_total: number;
+  net_sales: number;
   credit_sales: number;
   cogs: number;
+  uncosted_items: number;
   gross_profit: number;
+  operating_expenses: number;
+  expense_by_category: Record<string, number>;
+  operating_result: number;
   cash_inflows: Record<string, number>;
   cash_outflows: Record<string, number>;
   purchases_count: number;
@@ -759,6 +768,32 @@ export interface AccountingSummary {
   ebalance_consumed_cost: number;
   receivables_pending: number;
   payables_pending: number;
+  shared_cash: number;
+  drawers_cash: number;
+  funds_total: number;
+  inventory_value: number;
+  ebalance_value: number;
+  recurring_obligations_count: number;
+  recurring_obligations_amount: number;
+}
+
+export interface StoreExpenseCategory {
+  id: string;
+  workspace_id: string;
+  name: string;
+  status: EntityStatus;
+}
+
+export interface StoreExpenseObligation {
+  id: string;
+  workspace_id: string;
+  name: string;
+  category: string | null;
+  expected_amount: number;
+  frequency: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
+  next_due_date: string | null;
+  status: EntityStatus;
+  notes: string | null;
 }
 
 export interface SalesStatistics {

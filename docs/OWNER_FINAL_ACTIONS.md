@@ -29,6 +29,7 @@ Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
 | 18 | `20270101000000_inventory_tools.sql` |
 | 19 | `20270102000000_purchase_tools.sql` |
 | 20 | `20270103000000_movement_open_stock_decrement.sql` |
+| 21 | `20270104000000_commercial_accounting.sql` |
 
 Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 "Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).
