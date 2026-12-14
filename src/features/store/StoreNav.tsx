@@ -75,6 +75,7 @@ const GROUPS: NavGroup[] = [
       { to: '/app/tienda/pedidos', label: 'Pedidos', icon: ClipboardList, manageOnly: true },
       { to: '/app/tienda/compras', label: 'Compras', icon: PackagePlus, manageOnly: true },
       { to: '/app/tienda/cuentas-por-pagar', label: 'Cuentas por pagar', icon: HandCoins, manageOnly: true },
+      { to: '/app/tienda/contabilidad', label: 'Contabilidad', icon: ReceiptText },
     ],
   },
   {

@@ -58,6 +58,7 @@ import type {
   SupplierPayment,
   SaveSupplierOrderPayload,
   ReceiveSupplierOrderPayload,
+  AccountingSummary,
   Purchase,
   PurchaseItem,
 } from '../types';
@@ -858,4 +859,19 @@ export async function markSupplierOrderOrdered(payload: { workspace_id: string; 
 
 export async function receiveSupplierOrder(payload: ReceiveSupplierOrderPayload): Promise<Record<string, unknown>> {
   return rpc('receive_supplier_order', payload as unknown as Record<string, unknown>);
+}
+
+export async function fetchAccountingSummary(
+  workspaceId: string,
+  from?: string,
+  to?: string,
+): Promise<AccountingSummary> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_accounting_summary', {
+    p_workspace_id: workspaceId,
+    p_from: from || null,
+    p_to: to || null,
+  });
+  throwIfError(error);
+  return data as AccountingSummary;
 }

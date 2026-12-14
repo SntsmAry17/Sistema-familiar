@@ -673,3 +673,24 @@ export interface ReceiveSupplierOrderPayload {
   notes?: string;
   idempotency_key?: string;
 }
+
+export interface AccountingSummary {
+  from: string;
+  to: string;
+  sales_count: number;
+  gross_sales: number;
+  credit_sales: number;
+  cogs: number;
+  gross_profit: number;
+  cash_inflows: Record<string, number>;
+  cash_outflows: Record<string, number>;
+  purchases_count: number;
+  purchases_total: number;
+  purchases_paid: number;
+  ebalance_invested: number;
+  ebalance_invested_cost: number;
+  ebalance_consumed: number;
+  ebalance_consumed_cost: number;
+  receivables_pending: number;
+  payables_pending: number;
+}
