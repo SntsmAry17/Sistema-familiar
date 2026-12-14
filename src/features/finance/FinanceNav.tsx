@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import {
+import { Activity,
   ClipboardList,
   HandCoins,
   LayoutDashboard,
@@ -50,6 +50,7 @@ export function FinanceNav({ role, workspace }: { role: WorkspaceRole; workspace
     { to: `${base}/transferencias`, label: 'Con la tienda', icon: ArrowLeftRight },
     { to: `${base}/simulaciones`, label: 'Simulaciones', icon: PiggyBank },
     { to: `${base}/respaldos`, label: 'Respaldos', icon: Tags },
+    { to: `${base}/diagnostico`, label: 'Diagnóstico', icon: Activity },
     { to: `${base}/categorias`, label: 'Categorías', icon: Tags },
   ];
 

@@ -40,6 +40,7 @@ import { FinanceCategoriesPage } from './features/finance/FinanceCategoriesPage'
 import { FinanceTransfersPage } from './features/finance/FinanceTransfersPage';
 import { FinanceSimulationsPage } from './features/finance/FinanceSimulationsPage';
 import { BackupPage } from './features/finance/BackupPage';
+import { DiagnosticsPage } from './features/finance/DiagnosticsPage';
 
 export default function App() {
   useEffect(() => {
@@ -93,6 +94,7 @@ export default function App() {
               <Route path="categorias" element={<CategoriesPage />} />
               <Route path="historial" element={<HistoryPage />} />
               <Route path="respaldos" element={<BackupPage key="store-backups" />} />
+              <Route path="diagnostico" element={<DiagnosticsPage key="store-diagnostics" />} />
             </Route>
             <Route path="/app/familia" element={<WorkspaceRoute type="family" />}>
               <Route index element={<FinanceHomePage key="family-home" />} />
@@ -105,6 +107,7 @@ export default function App() {
               <Route path="transferencias" element={<FinanceTransfersPage key="family-transfers" />} />
               <Route path="simulaciones" element={<FinanceSimulationsPage key="family-simulations" />} />
               <Route path="respaldos" element={<BackupPage key="family-backups" />} />
+              <Route path="diagnostico" element={<DiagnosticsPage key="family-diagnostics" />} />
             </Route>
             <Route path="/app/personal" element={<WorkspaceRoute type="personal" />}>
               <Route index element={<FinanceHomePage key="personal-home" />} />
@@ -117,6 +120,7 @@ export default function App() {
               <Route path="transferencias" element={<FinanceTransfersPage key="personal-transfers" />} />
               <Route path="simulaciones" element={<FinanceSimulationsPage key="personal-simulations" />} />
               <Route path="respaldos" element={<BackupPage key="personal-backups" />} />
+              <Route path="diagnostico" element={<DiagnosticsPage key="personal-diagnostics" />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/app" replace />} />

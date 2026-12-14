@@ -286,3 +286,7 @@ export async function downloadWorkspaceBackup(backupId: string): Promise<Record<
 export async function deleteWorkspaceBackup(backupId: string): Promise<void> {
   await rpc('delete_workspace_backup', { p_backup_id: backupId });
 }
+
+export async function fetchWorkspaceDiagnostics(workspaceId: string): Promise<Record<string, string | number | boolean | null>> {
+  return rpc('get_workspace_diagnostics', { p_workspace_id: workspaceId });
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Sistema Familiar",
+  "short_name": "Familiar",
+  "description": "Gestion de tienda, familia y finanzas personales",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "lang": "es",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
