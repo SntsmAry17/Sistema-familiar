@@ -87,6 +87,7 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - Núcleo compartido `finance_accounts`, `finance_categories`, `finance_movements`, `finance_budgets`, `finance_goals`, `finance_obligations` (workspace-scoped, RLS, saldos por cuenta).
 - `FinanceNav` con menú lateral completo en ambos espacios: resumen, cuentas, movimientos, presupuestos, metas, obligaciones, transferencias, simulaciones, respaldos y diagnóstico.
 - `register_inter_space_transfer` mueve dinero Tienda ↔ Familia/Personal; el efectivo comercial se actualiza aunque la jornada esté cerrada (`add_cash_movement` fuera de jornada).
+- Tipos de cuenta: efectivo, banco, ahorro, billetera digital (`digital_wallet`), otra. Metas: aportación (reserva) y `release_finance_goal` (liberación) — nunca crean saldo adicional. `reverse_finance_movement` genera asiento contrario enlazado conservando el original. `delete_finance_account` solo borra cuentas sin movimientos (con historial → desactivar).
 - `finance_simulations` + `run_finance_simulation`: plan de ahorro, remuneración desde utilidad de tienda, reducción de gastos.
 - Las pantallas provisionales fueron sustituidas por módulos operativos reales.
 

@@ -6,6 +6,7 @@ import {
   contributeFinanceGoal,
   fetchFinanceAccounts,
   fetchFinanceGoals,
+  releaseFinanceGoal,
   saveFinanceGoal,
 } from '../../services/financeService';
 import { readableError } from '../../services/inventoryService';
@@ -22,6 +23,7 @@ export function FinanceGoalsPage() {
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [contributeId, setContributeId] = useState('');
+  const [contributeMode, setContributeMode] = useState<'contribute' | 'release'>('contribute');
   const [contributeAccount, setContributeAccount] = useState('');
   const [contributeAmount, setContributeAmount] = useState('');
   const [loading, setLoading] = useState(true);
@@ -75,14 +77,20 @@ export function FinanceGoalsPage() {
     event.preventDefault();
     setError(null);
     try {
-      await contributeFinanceGoal({
+      const payload = {
         workspace_id: workspace.id,
         goal_id: contributeId,
         account_id: contributeAccount,
         amount: Number(contributeAmount || 0),
         idempotency_key: newIdempotencyKey(),
-      });
-      setNotice('Aportación registrada.');
+      };
+      if (contributeMode === 'release') {
+        await releaseFinanceGoal(payload);
+        setNotice('Dinero liberado de la meta.');
+      } else {
+        await contributeFinanceGoal(payload);
+        setNotice('Aportación registrada.');
+      }
       setContributeId('');
       setContributeAmount('');
       await load();
@@ -141,7 +149,8 @@ export function FinanceGoalsPage() {
                   <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span>
                   {canWrite && goal.status === 'active' ? (
                     <div className="button-row">
-                      <Button type="button" variant="secondary" onClick={() => setContributeId(goal.id)}>Aportar</Button>
+                      <Button type="button" variant="secondary" onClick={() => { setContributeId(goal.id); setContributeMode('contribute'); }}>Aportar</Button>
+                      {goal.current_amount > 0 ? <Button type="button" variant="secondary" onClick={() => { setContributeId(goal.id); setContributeMode('release'); }}>Liberar</Button> : null}
                       <Button type="button" variant="secondary" onClick={() => void closeGoal(goal)}>Cerrar</Button>
                     </div>
                   ) : null}
@@ -152,16 +161,16 @@ export function FinanceGoalsPage() {
           </Card>
           {contributeId ? (
             <Card>
-              <h3>Aportar a meta</h3>
+              <h3>{contributeMode === 'release' ? 'Liberar dinero de la meta' : 'Aportar a meta'}</h3>
               <form onSubmit={contribute}>
-                <Field label="Cuenta de origen" htmlFor="fgc-account">
+                <Field label={contributeMode === 'release' ? 'Cuenta que recibe' : 'Cuenta de origen'} htmlFor="fgc-account">
                   <select id="fgc-account" value={contributeAccount} onChange={(event) => setContributeAccount(event.target.value)} required>
                     {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {formatMoney(account.current_balance)}</option>)}
                   </select>
                 </Field>
                 <Field label="Monto" htmlFor="fgc-amount"><input id="fgc-amount" type="number" min="0.01" step="0.01" value={contributeAmount} onChange={(event) => setContributeAmount(event.target.value)} required /></Field>
                 <div className="button-row">
-                  <Button type="submit">Aportar</Button>
+                  <Button type="submit">{contributeMode === 'release' ? 'Liberar' : 'Aportar'}</Button>
                   <Button type="button" variant="secondary" onClick={() => setContributeId('')}>Cancelar</Button>
                 </div>
               </form>

@@ -2,7 +2,7 @@ import type { EntityStatus } from './index';
 
 export type FinanceMovementKind = 'income' | 'expense' | 'transfer';
 export type FinanceCategoryKind = 'income' | 'expense';
-export type FinanceAccountType = 'cash' | 'bank' | 'savings' | 'other';
+export type FinanceAccountType = 'cash' | 'bank' | 'savings' | 'digital_wallet' | 'other';
 export type FinanceObligationFrequency = 'once' | 'weekly' | 'monthly' | 'yearly';
 
 export interface FinanceAccount {
@@ -41,6 +41,8 @@ export interface FinanceMovement {
   reason: string;
   occurred_at: string;
   source_cash_movement_id: string | null;
+  reversal_of_movement_id: string | null;
+  reversed_by_movement_id: string | null;
   created_by: string;
   created_at: string;
 }

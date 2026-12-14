@@ -164,6 +164,25 @@ export async function contributeFinanceGoal(input: {
   return rpc('contribute_finance_goal', input);
 }
 
+export async function releaseFinanceGoal(input: {
+  workspace_id: string;
+  goal_id: string;
+  account_id: string;
+  amount: number;
+  reason?: string;
+  idempotency_key: string;
+}): Promise<{ movement_id: string }> {
+  return rpc('release_finance_goal', input);
+}
+
+export async function reverseFinanceMovement(movementId: string, reason?: string): Promise<Record<string, unknown>> {
+  return rpc('reverse_finance_movement', { p_movement_id: movementId, p_reason: reason ?? null });
+}
+
+export async function deleteFinanceAccount(accountId: string): Promise<Record<string, unknown>> {
+  return rpc('delete_finance_account', { p_account_id: accountId });
+}
+
 export async function fetchFinanceObligations(workspaceId: string, activeOnly = false): Promise<FinanceObligation[]> {
   const client = requireSupabase();
   let query = client

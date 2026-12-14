@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Field, Loading } from '../../components/ui';
 import { formatMoney } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { fetchFinanceAccounts, saveFinanceAccount } from '../../services/financeService';
+import { deleteFinanceAccount, fetchFinanceAccounts, saveFinanceAccount } from '../../services/financeService';
 import { readableError } from '../../services/inventoryService';
 import type { FinanceAccount, FinanceAccountType } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
@@ -12,6 +12,7 @@ const TYPE_LABELS: Record<FinanceAccountType, string> = {
   cash: 'Efectivo',
   bank: 'Banco',
   savings: 'Ahorro',
+  digital_wallet: 'Billetera digital',
   other: 'Otra',
 };
 
@@ -60,6 +61,17 @@ export function FinanceAccountsPage() {
     setAccountType('cash');
     setOpeningBalance('');
     setNotes('');
+  };
+
+  const removeAccount = async (account: FinanceAccount) => {
+    setError(null);
+    try {
+      await deleteFinanceAccount(account.id);
+      setNotice('Cuenta eliminada.');
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    }
   };
 
   const toggleStatus = async (account: FinanceAccount) => {
@@ -151,6 +163,7 @@ export function FinanceAccountsPage() {
                     <div className="button-row">
                       <Button type="button" variant="secondary" onClick={() => edit(account)}>Editar</Button>
                       <Button type="button" variant="secondary" onClick={() => void toggleStatus(account)}>{account.status === 'active' ? 'Desactivar' : 'Activar'}</Button>
+                      <Button type="button" variant="secondary" onClick={() => void removeAccount(account)}>Eliminar</Button>
                     </div>
                   ) : null}
                 </li>

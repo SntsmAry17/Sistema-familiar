@@ -7,6 +7,7 @@ import {
   fetchFinanceCategories,
   fetchFinanceMovements,
   registerFinanceMovement,
+  reverseFinanceMovement,
 } from '../../services/financeService';
 import { readableError } from '../../services/inventoryService';
 import type { FinanceAccount, FinanceCategory, FinanceMovement, FinanceMovementKind } from '../../types';
@@ -94,6 +95,17 @@ export function FinanceMovementsPage() {
     }
   };
 
+  const revertMovement = async (movement: FinanceMovement) => {
+    setError(null);
+    try {
+      await reverseFinanceMovement(movement.id);
+      setNotice('Movimiento revertido; el original se conserva enlazado.');
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
+
   return (
     <div className="store-page">
       <header className="page-heading">
@@ -170,6 +182,11 @@ export function FinanceMovementsPage() {
                     </span>
                   </div>
                   <span className="badge">{KIND_LABELS[movement.kind]} {movement.kind === 'expense' ? '-' : '+'}{formatMoney(movement.amount)}</span>
+                  {canWrite && !movement.reversed_by_movement_id && !movement.reversal_of_movement_id ? (
+                    <Button type="button" variant="secondary" onClick={() => void revertMovement(movement)}>Revertir</Button>
+                  ) : null}
+                  {movement.reversed_by_movement_id ? <span className="badge">Revertido</span> : null}
+                  {movement.reversal_of_movement_id ? <span className="badge">Reversión</span> : null}
                 </li>
               ))}
               {filteredMovements.length === 0 ? <li><div><strong>Sin movimientos registrados</strong></div></li> : null}
