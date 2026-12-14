@@ -3,10 +3,14 @@ import { Alert, Button, Card, Field, Loading } from '../../components/ui';
 import { formatMoney, formatQuantity } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
+  deleteStoreSimulation,
   fetchInventoryStats,
   fetchRechargeStats,
   fetchSalesStatistics,
+  fetchStoreSimulations,
   fetchSupplierStats,
+  runStoreSimulation,
+  StoreSimulation,
 } from '../../services/commercialService';
 import { readableError } from '../../services/inventoryService';
 import type { InventoryStats, RechargeStats, SalesStatistics, SupplierStats } from '../../types';
@@ -61,12 +65,13 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url);
 }
 
-type Tab = 'sales' | 'inventory' | 'suppliers' | 'recharges';
+type Tab = 'sales' | 'inventory' | 'suppliers' | 'recharges' | 'simulations';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'sales', label: 'Ventas' },
   { key: 'inventory', label: 'Inventario' },
   { key: 'suppliers', label: 'Proveedores' },
   { key: 'recharges', label: 'Recargas' },
+  { key: 'simulations', label: 'Simulaciones' },
 ];
 
 export function StatisticsPage() {
@@ -77,6 +82,10 @@ export function StatisticsPage() {
   const [inventory, setInventory] = useState<InventoryStats | null>(null);
   const [suppliers, setSuppliers] = useState<SupplierStats | null>(null);
   const [recharges, setRecharges] = useState<RechargeStats | null>(null);
+  const [simulations, setSimulations] = useState<StoreSimulation[]>([]);
+  const [simKind, setSimKind] = useState<'price_margin' | 'purchase_plan' | 'sales_variation'>('price_margin');
+  const [simParams, setSimParams] = useState<Record<string, string>>({});
+  const [simResult, setSimResult] = useState<StoreSimulation['result'] | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [loading, setLoading] = useState(true);
@@ -98,7 +107,8 @@ export function StatisticsPage() {
       if (tab === 'sales') setSales(await fetchSalesStatistics(...args));
       else if (tab === 'inventory') setInventory(await fetchInventoryStats(...args));
       else if (tab === 'suppliers') setSuppliers(await fetchSupplierStats(...args));
-      else setRecharges(await fetchRechargeStats(...args));
+      else if (tab === 'recharges') setRecharges(await fetchRechargeStats(...args));
+      else setSimulations(await fetchStoreSimulations(workspace.id));
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -156,6 +166,50 @@ export function StatisticsPage() {
     downloadCsv(`estadisticas-${tab}-${range[0]}-${range[1]}.csv`, rows);
   };
 
+  const SIM_FIELDS: Record<string, { key: string; label: string }[]> = {
+    price_margin: [
+      { key: 'cost', label: 'Coste por unidad' },
+      { key: 'current_price', label: 'Precio actual (opcional)' },
+      { key: 'new_price', label: 'Precio nuevo' },
+      { key: 'monthly_quantity', label: 'Cantidad mensual estimada' },
+    ],
+    purchase_plan: [
+      { key: 'quantity', label: 'Cantidad a comprar' },
+      { key: 'unit_cost', label: 'Coste unitario' },
+      { key: 'sale_price', label: 'Precio de venta' },
+      { key: 'expected_sales_quantity', label: 'Ventas esperadas (opcional)' },
+    ],
+    sales_variation: [
+      { key: 'base_sales', label: 'Ventas base del período' },
+      { key: 'variation_percent', label: 'Variación % (ej. -20 o 15)' },
+      { key: 'margin_percent', label: 'Margen % estimado' },
+    ],
+  };
+
+  const runSim = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      const params = Object.fromEntries(SIM_FIELDS[simKind]
+        .filter((f) => simParams[f.key] !== undefined && simParams[f.key] !== '')
+        .map((f) => [f.key, Number(simParams[f.key])]));
+      const response = await runStoreSimulation({ workspace_id: workspace.id, kind: simKind, params });
+      setSimResult(response.result);
+      setSimulations(await fetchStoreSimulations(workspace.id));
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
+
+  const removeSim = async (id: string) => {
+    try {
+      await deleteStoreSimulation(id);
+      setSimulations(await fetchStoreSimulations(workspace.id));
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
+
   const maxRevenue = Math.max(0, ...(sales?.top_products ?? []).map((p) => p.revenue));
   const maxDayTotal = Math.max(0, ...(sales?.sales_by_day ?? []).map((d) => d.total));
 
@@ -179,9 +233,9 @@ export function StatisticsPage() {
             ))}
           </div>
           <form className="button-row" onSubmit={submit}>
-            {PERIODS.map((entry) => (
+            {tab !== 'simulations' ? PERIODS.map((entry) => (
               <Button key={entry.key} type="button" variant={period === entry.key ? 'primary' : 'secondary'} onClick={() => setPeriod(entry.key)}>{entry.label}</Button>
-            ))}
+            )) : null}
             {period === 'custom' ? (
               <>
                 <Field label="Desde" htmlFor="stats-from"><input id="stats-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} required /></Field>
@@ -369,6 +423,52 @@ export function StatisticsPage() {
                   </li>
                 ))}
                 {recharges.by_company.length === 0 ? <li><div><strong>Sin compañías</strong></div></li> : null}
+              </ul>
+            </Card>
+          </div>
+        ) : null}
+
+        {!loading && tab === 'simulations' ? (
+          <div className="settings-grid">
+            <Card>
+              <h3>Nueva simulación</h3>
+              <p className="muted">Escenarios estimados: no modifican precios, inventario ni saldos reales.</p>
+              <form onSubmit={runSim}>
+                <Field label="Tipo" htmlFor="sim-kind">
+                  <select id="sim-kind" value={simKind} onChange={(event) => { setSimKind(event.target.value as typeof simKind); setSimParams({}); setSimResult(null); }}>
+                    <option value="price_margin">Precio y margen</option>
+                    <option value="purchase_plan">Compra / reposición</option>
+                    <option value="sales_variation">Variación de ventas</option>
+                  </select>
+                </Field>
+                {SIM_FIELDS[simKind].map((field) => (
+                  <Field key={field.key} label={field.label} htmlFor={`sim-${field.key}`}>
+                    <input id={`sim-${field.key}`} type="number" step="0.01" value={simParams[field.key] ?? ''} onChange={(event) => setSimParams((current) => ({ ...current, [field.key]: event.target.value }))} />
+                  </Field>
+                ))}
+                <Button type="submit">Simular y guardar</Button>
+              </form>
+              {simResult ? (
+                <ul className="entity-list">
+                  {Object.entries(simResult).map(([key, value]) => (
+                    <li key={key}><div><strong>{key}</strong></div><span className="badge">{typeof value === 'number' ? formatMoney(value) : String(value)}</span></li>
+                  ))}
+                </ul>
+              ) : null}
+            </Card>
+            <Card>
+              <h3>Escenarios guardados</h3>
+              <ul className="entity-list">
+                {simulations.map((sim) => (
+                  <li key={sim.id}>
+                    <div>
+                      <strong>{sim.name}</strong>
+                      <span>{{ price_margin: 'Precio y margen', purchase_plan: 'Compra', sales_variation: 'Variación de ventas' }[sim.kind] ?? sim.kind} · {new Date(sim.created_at).toLocaleString()}</span>
+                    </div>
+                    <Button type="button" variant="secondary" onClick={() => void removeSim(sim.id)}>Eliminar</Button>
+                  </li>
+                ))}
+                {simulations.length === 0 ? <li><div><strong>Sin simulaciones guardadas</strong></div></li> : null}
               </ul>
             </Card>
           </div>

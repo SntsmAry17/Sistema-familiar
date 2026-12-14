@@ -65,7 +65,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §58–68 | Fase 7 Espacio Familia | PEND-SUPABASE — núcleo `finance_*` + metas sin objetivo + presupuestos semanales/custom + aportaciones y consumo de Tienda en inicio, verificado en PG |
 | §69–77 | Fase 8 Espacio Personal | PEND-SUPABASE — núcleo `finance_*` + prioridad/cuenta en metas + cuota/intereses en compromisos; aislamiento entre usuarios verificado en PG (lectura y escritura rechazadas) |
 | §78–87 | Fase 9 Transferencias entre espacios | PEND-SUPABASE — aportación/devolución/Familia↔Personal/Tienda→meta/gasto directo verificados atómicos e idempotentes en PG; consumo en especie enlazado a ambos espacios |
-| §88–94 | Fase 10 Simulaciones | PEND-SUPABASE — `run_finance_simulation` (ahorro, remuneración, reducción) verificada en PG |
+| §88–94 | Fase 10 Simulaciones | PEND-SUPABASE — finanzas (ahorro/remuneración/reducción) + comerciales (precio-margen/compra/variación) verificadas en PG con valores inválidos rechazados; aislamiento de datos reales garantizado por diseño |
 | §95–102 | Fase 11 Respaldos/archivado/adjuntos | PARCIAL — exportación/lista/descarga/borrado JSON OK en PG; restauración y adjuntos pendientes |
 | §103–113 | Fase 12 Configuración central, navegación final, preferencias | PARCIAL (diagnóstico y respaldos integrados; preferencias visuales pendientes) |
 | §114–120 | RLS/RPC/concurrencia/idempotencia/errores | OK en lo implementado; re-verificar al agregar módulos |

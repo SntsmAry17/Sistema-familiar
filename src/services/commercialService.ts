@@ -977,6 +977,45 @@ export async function fetchRechargeStats(workspaceId: string, from?: string, to?
   return fetchStats<RechargeStats>('get_recharge_stats', workspaceId, from, to);
 }
 
+export interface StoreSimulation {
+  id: string;
+  name: string;
+  kind: string;
+  params: Record<string, number | string>;
+  result: Record<string, number | string | boolean | null>;
+  created_at: string;
+}
+
+export async function runStoreSimulation(input: {
+  workspace_id: string;
+  kind: 'price_margin' | 'purchase_plan' | 'sales_variation';
+  name?: string;
+  params: Record<string, number | string>;
+}): Promise<{ simulation_id: string; result: StoreSimulation['result'] }> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('run_store_simulation', input);
+  throwIfError(error);
+  return data;
+}
+
+export async function fetchStoreSimulations(workspaceId: string, limit = 50): Promise<StoreSimulation[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('finance_simulations')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  throwIfError(error);
+  return (data ?? []) as StoreSimulation[];
+}
+
+export async function deleteStoreSimulation(id: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.from('finance_simulations').delete().eq('id', id);
+  throwIfError(error);
+}
+
 export async function fetchSalesStatistics(
   workspaceId: string,
   from?: string,
