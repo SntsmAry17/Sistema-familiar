@@ -366,3 +366,14 @@ export async function deleteWorkspaceBackup(backupId: string): Promise<void> {
 export async function fetchWorkspaceDiagnostics(workspaceId: string): Promise<Record<string, string | number | boolean | null>> {
   return rpc('get_workspace_diagnostics', { p_workspace_id: workspaceId });
 }
+
+export interface StorageStats {
+  row_counts: Record<string, number>;
+  table_sizes: Record<string, string>;
+  database_size: string;
+  monthly_reference: string;
+}
+
+export async function fetchStorageStats(workspaceId: string): Promise<StorageStats> {
+  return rpc('get_storage_stats', { p_workspace_id: workspaceId });
+}

@@ -102,6 +102,12 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `get_finance_summary` incluye `store_contributions` (aportaciones Tienda→Familia del periodo) y `get_family_store_consumption` lista el consumo familiar de mercancía valorado al coste conocido (sin venta ficticia ni salida monetaria); tarjetas dedicadas en el inicio familiar junto a acciones rápidas.
 - Categorías de gasto/ingreso sembradas en los espacios familiares y personales existentes (Alimentación, Vivienda, Servicios, Educación, Transporte, Salud, Compras, Otros; Salario, Aportación de tienda/integrante, Ingreso externo, Otros ingresos).
 
+## Respaldos, almacenamiento y diagnóstico
+
+- `workspace_backups`: snapshots JSONB por espacio con manifiesto (format_version, fecha, tipo, conteos de integridad) que cubre todas las tablas operativas; crear/descargar/eliminar desde Respaldos con permisos de gestión; sin secretos.
+- `get_storage_stats`: conteos por tabla del espacio, tamaños físicos de tablas clave y tamaño total de la base — visible en Diagnóstico para administradores.
+- `get_workspace_diagnostics`: pendientes operativos + último respaldo. Restauración y archivado anual = procedimientos documentados (§1c OWNER_FINAL_ACTIONS).
+
 ## Entorno de pruebas
 
 - Espacios `is_test` por tipo y hogar, con índices únicos independientes de los reales.
@@ -115,6 +121,12 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - Desactivación por `membership_status`/`profiles.status` bloquea operaciones conservando historial (todos los chequeos de permisos exigen `status='active'`).
 - Auth: login, recuperación y restablecimiento de contraseña (Supabase Auth), perfil con espacios y cierre de sesión. Invitación por correo = Edge Function pendiente (§1b de OWNER_FINAL_ACTIONS).
 - `AdminUsersPage` en Tienda → Configuración → Usuarios y accesos.
+
+## Respaldos, almacenamiento y diagnóstico
+
+- `workspace_backups`: snapshots JSONB por espacio con manifiesto (format_version, fecha, tipo, conteos de integridad) que cubre todas las tablas operativas; crear/descargar/eliminar desde Respaldos con permisos de gestión; sin secretos.
+- `get_storage_stats`: conteos por tabla del espacio, tamaños físicos de tablas clave y tamaño total de la base — visible en Diagnóstico para administradores.
+- `get_workspace_diagnostics`: pendientes operativos + último respaldo. Restauración y archivado anual = procedimientos documentados (§1c OWNER_FINAL_ACTIONS).
 
 ## Entorno de pruebas, respaldos y diagnóstico
 

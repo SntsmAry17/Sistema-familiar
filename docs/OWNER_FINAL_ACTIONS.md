@@ -38,6 +38,7 @@ Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
 | 27 | `20270110000000_store_simulations.sql` |
 | 28 | `20270111000000_user_admin.sql` |
 | 29 | `20270112000000_test_env_tools.sql` |
+| 30 | `20270113000000_backup_manifest.sql` |
 
 Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 "Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).
@@ -48,6 +49,12 @@ Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 - **Plantillas y URLs de Supabase Auth**: configurar Site URL, redirect URLs (login, `/reset-password`), plantillas de invitación y recuperación, SMTP propio si se desea remitente personalizado.
 - **Revocar sesiones**: posible vía `auth.admin.signOut(user_id)` en la misma Edge Function o desde el dashboard de Supabase; no requiere código adicional.
 - Las acciones actuales (alta de acceso, cambio de rol, desactivar/reactivar) ya funcionan con `save_workspace_membership`; la invitación real por correo requiere la Edge Function anterior.
+
+## 1c. Respaldos y archivado (Fase 13)
+
+- **Restauración**: procedimiento manual documentado — descargar el JSON del respaldo y restaurarlo en un entorno separado con mapeo de llaves; no se expone restauración destructiva desde la app (§13.4).
+- **Archivado anual** (§13.5): exportar respaldo anual por espacio, verificar integridad del manifiesto (`record_counts`), probar recuperación en entorno de pruebas y solo entonces, con autorización, considerar depuración. Sin borrado automático.
+- **pg_dump / respaldo de esquema completo**: programar desde el panel de Supabase o CLI (respaldos automáticos del proyecto); la app cubre respaldos lógicos por espacio.
 
 ## 2. Despliegue del frontend
 

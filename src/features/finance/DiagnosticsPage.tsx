@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Card, Loading } from '../../components/ui';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { fetchWorkspaceDiagnostics } from '../../services/financeService';
+import { fetchStorageStats, fetchWorkspaceDiagnostics, type StorageStats } from '../../services/financeService';
 import { readableError } from '../../services/inventoryService';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 
@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
 export function DiagnosticsPage() {
   const { workspace } = useWorkspaceOutletContext();
   const [diagnostics, setDiagnostics] = useState<Record<string, string | number | boolean | null> | null>(null);
+  const [storage, setStorage] = useState<StorageStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +35,11 @@ export function DiagnosticsPage() {
     setLoading(true);
     try {
       setDiagnostics(await fetchWorkspaceDiagnostics(workspace.id));
+      try {
+        setStorage(await fetchStorageStats(workspace.id));
+      } catch {
+        setStorage(null);
+      }
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -73,6 +79,21 @@ export function DiagnosticsPage() {
                 <span>{String(diagnostics.generated_at)}</span>
               </div>
             </li>
+          </ul>
+        </Card>
+      ) : null}
+      {!loading && storage ? (
+        <Card>
+          <h3>Almacenamiento</h3>
+          <ul className="entity-list">
+            <li><div><strong>Tamaño de la base de datos</strong><span>{storage.database_size}</span></div></li>
+            {Object.entries(storage.row_counts ?? {}).map(([name, count]) => (
+              <li key={name}><div><strong>Registros · {name}</strong><span>{count}</span></div></li>
+            ))}
+            {Object.entries(storage.table_sizes ?? {}).map(([name, size]) => (
+              <li key={`sz-${name}`}><div><strong>Tamaño tabla · {name}</strong><span>{size}</span></div></li>
+            ))}
+            <li><div><strong>Referencia de crecimiento</strong><span>{storage.monthly_reference}</span></div></li>
           </ul>
         </Card>
       ) : null}
