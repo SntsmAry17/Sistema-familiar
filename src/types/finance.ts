@@ -96,3 +96,16 @@ export interface FinanceSummary {
   goals: { id: string; name: string; target_amount: number; current_amount: number; target_date: string | null; status: EntityStatus }[];
   obligations: { id: string; name: string; original_amount: number; paid_amount: number; due_date: string | null; frequency: string | null; status: EntityStatus }[];
 }
+
+export type FinanceSimulationKind = 'savings_plan' | 'remuneration' | 'expense_impact';
+
+export interface FinanceSimulation {
+  id: string;
+  workspace_id: string;
+  name: string;
+  kind: FinanceSimulationKind;
+  params: Record<string, unknown>;
+  result: Record<string, unknown>;
+  created_by: string;
+  created_at: string;
+}

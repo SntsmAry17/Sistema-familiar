@@ -38,6 +38,7 @@ import { FinanceGoalsPage } from './features/finance/FinanceGoalsPage';
 import { FinanceObligationsPage } from './features/finance/FinanceObligationsPage';
 import { FinanceCategoriesPage } from './features/finance/FinanceCategoriesPage';
 import { FinanceTransfersPage } from './features/finance/FinanceTransfersPage';
+import { FinanceSimulationsPage } from './features/finance/FinanceSimulationsPage';
 
 export default function App() {
   useEffect(() => {
@@ -100,6 +101,7 @@ export default function App() {
               <Route path="obligaciones" element={<FinanceObligationsPage key="family-obligations" />} />
               <Route path="categorias" element={<FinanceCategoriesPage key="family-categories" />} />
               <Route path="transferencias" element={<FinanceTransfersPage key="family-transfers" />} />
+              <Route path="simulaciones" element={<FinanceSimulationsPage key="family-simulations" />} />
             </Route>
             <Route path="/app/personal" element={<WorkspaceRoute type="personal" />}>
               <Route index element={<FinanceHomePage key="personal-home" />} />
@@ -110,6 +112,7 @@ export default function App() {
               <Route path="obligaciones" element={<FinanceObligationsPage key="personal-obligations" />} />
               <Route path="categorias" element={<FinanceCategoriesPage key="personal-categories" />} />
               <Route path="transferencias" element={<FinanceTransfersPage key="personal-transfers" />} />
+              <Route path="simulaciones" element={<FinanceSimulationsPage key="personal-simulations" />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/app" replace />} />

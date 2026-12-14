@@ -14,6 +14,8 @@ import type {
   FinanceObligation,
   FinanceObligationFrequency,
   FinanceSummary,
+  FinanceSimulation,
+  FinanceSimulationKind,
 } from '../types';
 
 function requireSupabase() {
@@ -238,4 +240,25 @@ export async function transferFinanceToStore(input: {
   idempotency_key: string;
 }): Promise<{ cash_movement_id: string; finance_movement_id: string }> {
   return rpc('transfer_finance_to_store', input);
+}
+
+export async function fetchFinanceSimulations(workspaceId: string, limit = 50): Promise<FinanceSimulation[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('finance_simulations')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  throwIfError(error);
+  return (data ?? []) as FinanceSimulation[];
+}
+
+export async function runFinanceSimulation(input: {
+  workspace_id: string;
+  kind: FinanceSimulationKind;
+  name?: string;
+  params: Record<string, unknown>;
+}): Promise<{ simulation_id: string; result: Record<string, unknown> }> {
+  return rpc('run_finance_simulation', input);
 }
