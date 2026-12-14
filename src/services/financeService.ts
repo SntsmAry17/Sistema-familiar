@@ -150,6 +150,8 @@ export async function saveFinanceGoal(input: {
   target_amount?: number;
   target_date?: string;
   notes?: string;
+  priority?: number;
+  account_id?: string;
   status?: EntityStatus;
 }): Promise<{ goal_id: string }> {
   return rpc('save_finance_goal', input);
@@ -219,6 +221,8 @@ export async function saveFinanceObligation(input: {
   original_amount?: number;
   due_date?: string;
   frequency?: FinanceObligationFrequency;
+  installment_amount?: number;
+  interest_amount?: number;
   notes?: string;
   status?: EntityStatus;
 }): Promise<{ obligation_id: string }> {

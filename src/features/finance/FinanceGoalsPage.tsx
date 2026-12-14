@@ -22,6 +22,8 @@ export function FinanceGoalsPage() {
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState('');
+  const [goalAccount, setGoalAccount] = useState('');
+  const [priority, setPriority] = useState('0');
   const [contributeId, setContributeId] = useState('');
   const [contributeMode, setContributeMode] = useState<'contribute' | 'release'>('contribute');
   const [contributeAccount, setContributeAccount] = useState('');
@@ -62,6 +64,8 @@ export function FinanceGoalsPage() {
         name,
         target_amount: targetAmount ? Number(targetAmount) : undefined,
         target_date: targetDate || undefined,
+        priority: Number(priority || 0),
+        account_id: goalAccount || undefined,
       });
       setNotice('Meta creada.');
       setName('');
@@ -132,6 +136,19 @@ export function FinanceGoalsPage() {
                 <Field label="Nombre" htmlFor="fg-name"><input id="fg-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
                 <Field label="Monto objetivo (opcional)" htmlFor="fg-target"><input id="fg-target" type="number" min="0.01" step="0.01" value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} /></Field>
                 <Field label="Fecha objetivo" htmlFor="fg-date"><input id="fg-date" type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} /></Field>
+                <Field label="Prioridad" htmlFor="fg-priority">
+                  <select id="fg-priority" value={priority} onChange={(event) => setPriority(event.target.value)}>
+                    <option value="0">Normal</option>
+                    <option value="1">Alta</option>
+                    <option value="2">Urgente</option>
+                  </select>
+                </Field>
+                <Field label="Cuenta o fondo asociado (opcional)" htmlFor="fg-account">
+                  <select id="fg-account" value={goalAccount} onChange={(event) => setGoalAccount(event.target.value)}>
+                    <option value="">Ninguna</option>
+                    {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                  </select>
+                </Field>
                 <Button type="submit">Crear meta</Button>
               </form>
             </Card>
@@ -143,7 +160,7 @@ export function FinanceGoalsPage() {
                 <li key={goal.id}>
                   <div>
                     <strong>{goal.name}</strong>
-                    <span>{formatMoney(goal.current_amount)}{goal.target_amount != null ? ` de ${formatMoney(goal.target_amount)}` : ' · sin objetivo'}{goal.target_date ? ` · ${goal.target_date}` : ''}</span>
+                    <span>{formatMoney(goal.current_amount)}{goal.target_amount != null ? ` de ${formatMoney(goal.target_amount)}` : ' · sin objetivo'}{goal.target_date ? ` · ${goal.target_date}` : ''}{goal.priority > 0 ? ` · ${goal.priority === 2 ? 'Urgente' : 'Prioridad alta'}` : ''}</span>
                     {goal.target_amount != null ? <div className="stats-bar"><span style={{ width: `${Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100))}%` }} /></div> : null}
                   </div>
                   {goal.target_amount != null ? <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span> : <span className="badge">Libre</span>}

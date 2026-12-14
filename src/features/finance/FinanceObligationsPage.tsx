@@ -29,6 +29,8 @@ export function FinanceObligationsPage() {
   const [amount, setAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [frequency, setFrequency] = useState<FinanceObligationFrequency>('once');
+  const [installmentAmount, setInstallmentAmount] = useState('');
+  const [interestAmount, setInterestAmount] = useState('');
   const [payId, setPayId] = useState('');
   const [payAccount, setPayAccount] = useState('');
   const [payAmount, setPayAmount] = useState('');
@@ -69,6 +71,8 @@ export function FinanceObligationsPage() {
         original_amount: Number(amount || 0),
         due_date: dueDate || undefined,
         frequency,
+        installment_amount: installmentAmount ? Number(installmentAmount) : undefined,
+        interest_amount: interestAmount ? Number(interestAmount) : undefined,
       });
       setNotice('Obligación registrada.');
       setName('');
@@ -132,6 +136,8 @@ export function FinanceObligationsPage() {
                     {(Object.keys(FREQUENCY_LABELS) as FinanceObligationFrequency[]).map((entry) => <option key={entry} value={entry}>{FREQUENCY_LABELS[entry]}</option>)}
                   </select>
                 </Field>
+                <Field label="Cuota (opcional)" htmlFor="fo-installment"><input id="fo-installment" type="number" min="0.01" step="0.01" value={installmentAmount} onChange={(event) => setInstallmentAmount(event.target.value)} /></Field>
+                <Field label="Intereses conocidos (opcional)" htmlFor="fo-interest"><input id="fo-interest" type="number" min="0" step="0.01" value={interestAmount} onChange={(event) => setInterestAmount(event.target.value)} /></Field>
                 <Button type="submit">Registrar obligación</Button>
               </form>
             </Card>
@@ -147,6 +153,8 @@ export function FinanceObligationsPage() {
                       Abonado {formatMoney(obligation.paid_amount)} de {formatMoney(obligation.original_amount)}
                       {obligation.due_date ? ` · vence ${obligation.due_date}` : ''}
                       {obligation.frequency ? ` · ${FREQUENCY_LABELS[obligation.frequency]}` : ''}
+                      {obligation.installment_amount != null ? ` · cuota ${formatMoney(obligation.installment_amount)}` : ''}
+                      {obligation.interest_amount != null ? ` · interés ${formatMoney(obligation.interest_amount)}` : ''}
                     </span>
                   </div>
                   <span className="badge badge-pending">{formatMoney(obligation.original_amount - obligation.paid_amount)}</span>

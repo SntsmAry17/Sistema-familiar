@@ -55,6 +55,8 @@ export interface FinanceGoal {
   current_amount: number;
   target_date: string | null;
   notes: string | null;
+  priority: number;
+  account_id: string | null;
   status: EntityStatus;
   created_by: string;
   created_at: string;
@@ -69,6 +71,8 @@ export interface FinanceObligation {
   paid_amount: number;
   due_date: string | null;
   frequency: FinanceObligationFrequency | null;
+  installment_amount: number | null;
+  interest_amount: number | null;
   notes: string | null;
   status: EntityStatus;
   created_by: string;
