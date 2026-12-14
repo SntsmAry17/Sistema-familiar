@@ -68,6 +68,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §88–94 | Fase 10 Simulaciones | PEND-SUPABASE — finanzas (ahorro/remuneración/reducción) + comerciales (precio-margen/compra/variación) verificadas en PG con valores inválidos rechazados; aislamiento de datos reales garantizado por diseño |
 | §95–102 | Fase 11 Respaldos/archivado/adjuntos | PARCIAL — exportación/lista/descarga/borrado JSON OK en PG; restauración y adjuntos pendientes |
 | §114–132 | Fase 14 Revisión de interfaz y UX | PARCIAL (navegación final agrupada, guard de rueda, estados y confirmaciones verificados en código; revisión visual en dispositivos, tema oscuro y atajos pendientes — fase 16) |
+| §133–149 | Fase 15 Validación integral, seguridad y calidad | PARCIAL (cadena de 37 migraciones verificada en base limpia, invariantes monetarios/integridad comprobados en PG real, typecheck+35 tests+build limpios; concurrencia real multi-sesión, pérdida de internet y accesos remotos autenticados pendientes — fase 16) |
 | §103–113 | Fase 12 Configuración central, navegación final, preferencias | PARCIAL (administración de usuarios implementada; invitaciones por Edge Function y preferencias visuales pendientes — §1b OWNER_FINAL_ACTIONS) |
 | §114–120 | RLS/RPC/concurrencia/idempotencia/errores | OK en lo implementado; re-verificar al agregar módulos |
 | §122–128 | Pruebas integradas específicas | Efectivo OK, granos OK, recargas OK, fiado parcial (devolución tras pago parcial: no ejecutada en PG) |

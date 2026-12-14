@@ -56,6 +56,15 @@ Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 - **Archivado anual** (§13.5): exportar respaldo anual por espacio, verificar integridad del manifiesto (`record_counts`), probar recuperación en entorno de pruebas y solo entonces, con autorización, considerar depuración. Sin borrado automático.
 - **pg_dump / respaldo de esquema completo**: programar desde el panel de Supabase o CLI (respaldos automáticos del proyecto); la app cubre respaldos lógicos por espacio.
 
+## 1d. Verificaciones pendientes del entorno remoto (Fase 15)
+
+- **Concurrencia real**: dos usuarios simultáneos (ventas sobre el mismo producto, adquisición de caja virtual, transferencias sobre el mismo saldo) — el backend usa `for update` e idempotencia; falta la prueba multi-sesión autenticada.
+- **Pérdida de internet**: desconexión antes/durante/después de confirmar; las operaciones usan `idempotency_key` + `inventory_operations`, falta la prueba real con cortes de red.
+- **Accesos no autorizados remotos**: usuarios de distintos hogares, RLS y sesiones expiradas reales (se verificó con `app.uid` simulado).
+- **Restauración de respaldo**: descargar JSON y restaurar en el espacio de pruebas.
+- **Rendimiento**: bundle único 804 kB (gzip 210 kB); evaluar code-splitting si la carga inicial resulta lenta.
+- **npm audit** y revisión de políticas RLS/SECURITY DEFINER en el proyecto remoto.
+
 ## 2. Despliegue del frontend
 
 - Desplegar el build de Vite (`npm run build` → `dist/`) en el hosting elegido
