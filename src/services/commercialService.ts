@@ -60,6 +60,9 @@ import type {
   ReceiveSupplierOrderPayload,
   AccountingSummary,
   SalesStatistics,
+  InventoryStats,
+  SupplierStats,
+  RechargeStats,
   Purchase,
   PurchaseItem,
   PurchaseReturn,
@@ -951,6 +954,27 @@ export async function fetchAccountingSummary(
   });
   throwIfError(error);
   return data as AccountingSummary;
+}
+
+async function fetchStats<T>(fn: string, workspaceId: string, from?: string, to?: string): Promise<T> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc(fn, {
+    p_workspace_id: workspaceId,
+    p_from: from || null,
+    p_to: to || null,
+  });
+  throwIfError(error);
+  return data as T;
+}
+
+export async function fetchInventoryStats(workspaceId: string, from?: string, to?: string): Promise<InventoryStats> {
+  return fetchStats<InventoryStats>('get_inventory_stats', workspaceId, from, to);
+}
+export async function fetchSupplierStats(workspaceId: string, from?: string, to?: string): Promise<SupplierStats> {
+  return fetchStats<SupplierStats>('get_supplier_stats', workspaceId, from, to);
+}
+export async function fetchRechargeStats(workspaceId: string, from?: string, to?: string): Promise<RechargeStats> {
+  return fetchStats<RechargeStats>('get_recharge_stats', workspaceId, from, to);
 }
 
 export async function fetchSalesStatistics(

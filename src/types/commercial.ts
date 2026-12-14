@@ -801,9 +801,51 @@ export interface SalesStatistics {
   to: string;
   sales_count: number;
   sales_total: number;
+  returns_total: number;
+  net_sales: number;
+  credit_sales_total: number;
+  cogs: number;
+  gross_profit: number;
+  uncosted_sales: number;
   average_ticket: number;
-  top_products: { name: string; quantity: number; revenue: number }[];
+  top_products: { name: string; quantity: number; tickets: number; revenue: number }[];
   sales_by_day: { day: string; sales: number; total: number }[];
   sales_by_hour: { hour: number; sales: number; total: number }[];
+  sales_by_operator: { operator: string; sales: number; total: number }[];
+  sales_by_drawer: { drawer: string; sales: number; total: number }[];
+  sales_by_category: { category: string; total: number }[];
   payments_by_method: Record<string, number>;
+}
+
+export interface InventoryStats {
+  out_of_stock: number;
+  low_stock: number;
+  inventory_value: number;
+  movements_by_type: Record<string, number>;
+  loss_cost: number;
+  consumption_cost: number;
+  top_rotated: { name: string; quantity: number }[];
+  low_rotation: { name: string; stock: number }[];
+}
+
+export interface SupplierStats {
+  purchases_count: number;
+  purchases_total: number;
+  payments_total: number;
+  open_debt: number;
+  delivered_orders: number;
+  top_suppliers: { name: string; purchases: number; total: number }[];
+}
+
+export interface RechargeStats {
+  operations_count: number;
+  sold_total: number;
+  consumed_total: number;
+  gross_profit: number;
+  failed_count: number;
+  reverted_count: number;
+  ebalance_total: number;
+  replenishments_total: number;
+  bonus_total: number;
+  by_company: { name: string; operations: number; sold: number; consumed: number; profit: number }[];
 }

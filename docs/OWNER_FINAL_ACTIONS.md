@@ -34,6 +34,7 @@ Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
 | 23 | `20270106000000_family_space.sql` |
 | 24 | `20270107000000_personal_space.sql` |
 | 25 | `20270108000000_space_integration.sql` |
+| 26 | `20270109000000_statistics.sql` |
 
 Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 "Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).

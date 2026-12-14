@@ -80,7 +80,8 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `AccountingPage` con secciones internas (resumen, ventas y cobros, gastos, costes y ganancias, flujo, activos y obligaciones, transferencias y retiros) y periodos día/semana/mes/año/rango en America/El_Salvador.
 - `store_expense_categories` (configurables, sembradas con Electricidad/Transporte/Limpieza/Mantenimiento/Servicios/Materiales/Otros; el formulario de salida en Caja permite categoría nueva que queda registrada) y `store_expense_obligations` (gasto periódico con frecuencia; el pago real vía `register_cash_outflow` avanza `next_due_date`, nunca descuenta automáticamente).
 - `reverse_cash_movement(movement_id, reason)`: corrección autorizada (admin/manager) que crea el asiento contrario enlazado (`reversal_of_movement_id`/`reversed_by_movement_id`) conservando el original.
-- `AccountingPage` en Tienda; `sales_statistics` + `StatisticsPage` (rankings, series y resúmenes de venta).
+- `AccountingPage` en Tienda; `StatisticsPage` con pestañas (Ventas, Inventario, Proveedores, Recargas), periodos predefinidos (hoy/ayer/7 días/semana/mes/mes anterior/año/rango), exportación CSV compatible con Excel e impresión/PDF.
+- `get_sales_statistics` ampliado: brutas, devoluciones, netas, fiados, COGS, ganancia bruta, sin coste conocido, ticket promedio, por día/hora/operador/caja/categoría/método; `get_inventory_stats` (agotados, bajos, valoración, pérdidas, consumos, rotación), `get_supplier_stats` (compras, pagos, deuda, entregas, ranking) y `get_recharge_stats` (operaciones, consumo, ganancia, fallos, reversiones, reposiciones, bonificaciones, por compañía) — todo agregado en Postgres.
 
 ## Finanzas Familia / Personal
 

@@ -61,7 +61,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §23 | Asignación de abonos a líneas concretas de la venta | PENDIENTE |
 | §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PEND-SUPABASE — migraciones `20261220`/`20261221`/`20270102` + páginas verificadas en PG; ficha, devoluciones, recepción parcial y lista por comprar implementadas |
 | §39–48 | Fase 5 Contabilidad y control financiero | PEND-SUPABASE — `get_accounting_summary` ampliado (devoluciones, gastos por categoría, resultado operativo, activos) + categorías/obligaciones/reversión verificadas en PG |
-| §49–57 | Fase 6 Estadísticas y exportaciones | PEND-SUPABASE — estadísticas OK en PG; exportaciones/PDF pendientes |
+| §49–57 | Fase 6 Estadísticas y exportaciones | PEND-SUPABASE — 4 RPC de estadísticas por sección verificadas en PG; pestañas, periodos, CSV e imprimir/PDF implementados |
 | §58–68 | Fase 7 Espacio Familia | PEND-SUPABASE — núcleo `finance_*` + metas sin objetivo + presupuestos semanales/custom + aportaciones y consumo de Tienda en inicio, verificado en PG |
 | §69–77 | Fase 8 Espacio Personal | PEND-SUPABASE — núcleo `finance_*` + prioridad/cuenta en metas + cuota/intereses en compromisos; aislamiento entre usuarios verificado en PG (lectura y escritura rechazadas) |
 | §78–87 | Fase 9 Transferencias entre espacios | PEND-SUPABASE — aportación/devolución/Familia↔Personal/Tienda→meta/gasto directo verificados atómicos e idempotentes en PG; consumo en especie enlazado a ambos espacios |
