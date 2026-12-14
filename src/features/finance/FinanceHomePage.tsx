@@ -30,9 +30,7 @@ export function FinanceHomePage() {
     setLoading(true);
     try {
       setSummary(await fetchFinanceSummary(workspace.id));
-      if (workspace.type === 'family') {
-        setConsumption(await fetchStoreConsumption(workspace.id).catch(() => []));
-      }
+      setConsumption(await fetchStoreConsumption(workspace.id).catch(() => []));
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -143,9 +141,9 @@ export function FinanceHomePage() {
               {summary.obligations.length === 0 ? <li><div><strong>Sin obligaciones pendientes</strong></div></li> : null}
             </ul>
           </Card>
-          {workspace.type === 'family' ? (
+          {workspace.type === 'family' || workspace.type === 'personal' ? (
             <Card>
-              <h3>Consumo familiar desde Tienda</h3>
+              <h3>{workspace.type === 'family' ? 'Consumo familiar desde Tienda' : 'Consumo desde Tienda'}</h3>
               <ul className="entity-list">
                 {consumption.map((item) => (
                   <li key={item.id}>

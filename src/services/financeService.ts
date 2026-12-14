@@ -269,6 +269,43 @@ export async function transferStoreToFinance(input: {
   return rpc('transfer_store_to_finance', input);
 }
 
+export async function transferFinanceToFinance(input: {
+  source_workspace_id: string;
+  target_workspace_id: string;
+  source_account_id: string;
+  target_account_id: string;
+  amount: number;
+  reason?: string;
+  idempotency_key: string;
+}): Promise<{ source_movement_id: string; target_movement_id: string }> {
+  return rpc('transfer_finance_to_finance', input);
+}
+
+export async function transferStoreToGoal(input: {
+  store_workspace_id: string;
+  finance_workspace_id: string;
+  cash_account_id: string;
+  finance_account_id: string;
+  goal_id: string;
+  amount: number;
+  reason?: string;
+  idempotency_key: string;
+}): Promise<{ finance_movement_id: string; goal_id: string }> {
+  return rpc('transfer_store_to_goal', input);
+}
+
+export async function payFinanceExpenseFromStore(input: {
+  store_workspace_id: string;
+  finance_workspace_id: string;
+  cash_account_id: string;
+  category_id?: string;
+  amount: number;
+  reason: string;
+  idempotency_key: string;
+}): Promise<{ cash_movement_id: string; finance_movement_id: string }> {
+  return rpc('pay_finance_expense_from_store', input);
+}
+
 export async function transferFinanceToStore(input: {
   finance_workspace_id: string;
   store_workspace_id: string;

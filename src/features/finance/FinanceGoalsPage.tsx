@@ -2,23 +2,29 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Field, Loading } from '../../components/ui';
 import { formatMoney, newIdempotencyKey } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
+import { useAuth } from '../auth/AuthContext';
+import { fetchCashAccounts } from '../../services/commercialService';
 import {
   contributeFinanceGoal,
   fetchFinanceAccounts,
   fetchFinanceGoals,
   releaseFinanceGoal,
   saveFinanceGoal,
+  transferStoreToGoal,
 } from '../../services/financeService';
 import { readableError } from '../../services/inventoryService';
-import type { FinanceAccount, FinanceGoal } from '../../types';
+import type { CashAccount, FinanceAccount, FinanceGoal } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { canWriteFinance } from './FinanceNav';
 
 export function FinanceGoalsPage() {
   const { workspace, role } = useWorkspaceOutletContext();
+  const { workspaces } = useAuth();
   const canWrite = canWriteFinance(role);
+  const storeWorkspace = workspaces.find((entry) => entry.type === 'store' && entry.status === 'active');
   const [goals, setGoals] = useState<FinanceGoal[]>([]);
   const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
+  const [storeAccounts, setStoreAccounts] = useState<CashAccount[]>([]);
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState('');
@@ -27,6 +33,8 @@ export function FinanceGoalsPage() {
   const [contributeId, setContributeId] = useState('');
   const [contributeMode, setContributeMode] = useState<'contribute' | 'release'>('contribute');
   const [contributeAccount, setContributeAccount] = useState('');
+  const [contributeOrigin, setContributeOrigin] = useState<'account' | 'store'>('account');
+  const [contributeCashAccount, setContributeCashAccount] = useState('');
   const [contributeAmount, setContributeAmount] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +54,22 @@ export function FinanceGoalsPage() {
       setGoals(goalRows);
       setAccounts(accountRows);
       setContributeAccount((current) => current || accountRows[0]?.id || '');
+      if (storeWorkspace) {
+        try {
+          const cashRows = await fetchCashAccounts(storeWorkspace.id);
+          const usable = cashRows.filter((account) => account.status === 'active' && (account.is_shared_cash || account.account_type !== 'sales_drawer'));
+          setStoreAccounts(usable);
+          setContributeCashAccount((current) => current || usable.find((account) => account.is_shared_cash)?.id || usable[0]?.id || '');
+        } catch {
+          setStoreAccounts([]);
+        }
+      }
     } catch (err) {
       setError(readableError(err));
     } finally {
       setLoading(false);
     }
-  }, [workspace.id]);
+  }, [workspace.id, storeWorkspace]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -91,6 +109,17 @@ export function FinanceGoalsPage() {
       if (contributeMode === 'release') {
         await releaseFinanceGoal(payload);
         setNotice('Dinero liberado de la meta.');
+      } else if (contributeOrigin === 'store' && storeWorkspace) {
+        await transferStoreToGoal({
+          store_workspace_id: storeWorkspace.id,
+          finance_workspace_id: workspace.id,
+          cash_account_id: contributeCashAccount,
+          finance_account_id: contributeAccount,
+          goal_id: contributeId,
+          amount: Number(contributeAmount || 0),
+          idempotency_key: newIdempotencyKey(),
+        });
+        setNotice('Aportación recibida desde la tienda y reservada en la meta.');
       } else {
         await contributeFinanceGoal(payload);
         setNotice('Aportación registrada.');
@@ -180,7 +209,22 @@ export function FinanceGoalsPage() {
             <Card>
               <h3>{contributeMode === 'release' ? 'Liberar dinero de la meta' : 'Aportar a meta'}</h3>
               <form onSubmit={contribute}>
-                <Field label={contributeMode === 'release' ? 'Cuenta que recibe' : 'Cuenta de origen'} htmlFor="fgc-account">
+                {contributeMode === 'contribute' && storeAccounts.length > 0 ? (
+                  <Field label="Procedencia" htmlFor="fgc-origin">
+                    <select id="fgc-origin" value={contributeOrigin} onChange={(event) => setContributeOrigin(event.target.value as 'account' | 'store')}>
+                      <option value="account">Cuenta de este espacio</option>
+                      <option value="store">Tienda (efectivo general)</option>
+                    </select>
+                  </Field>
+                ) : null}
+                {contributeMode === 'contribute' && contributeOrigin === 'store' ? (
+                  <Field label="Cuenta de la tienda" htmlFor="fgc-cash">
+                    <select id="fgc-cash" value={contributeCashAccount} onChange={(event) => setContributeCashAccount(event.target.value)} required>
+                      {storeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {formatMoney(account.current_balance)}</option>)}
+                    </select>
+                  </Field>
+                ) : null}
+                <Field label={contributeMode === 'release' ? 'Cuenta que recibe' : contributeOrigin === 'store' ? 'Cuenta donde queda reservado' : 'Cuenta de origen'} htmlFor="fgc-account">
                   <select id="fgc-account" value={contributeAccount} onChange={(event) => setContributeAccount(event.target.value)} required>
                     {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {formatMoney(account.current_balance)}</option>)}
                   </select>

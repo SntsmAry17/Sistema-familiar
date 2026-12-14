@@ -31,8 +31,9 @@ export interface FinanceCategory {
 export interface FinanceMovement {
   id: string;
   workspace_id: string;
-  account_id: string;
+  account_id: string | null;
   related_account_id: string | null;
+  related_finance_movement_id: string | null;
   goal_id: string | null;
   obligation_id: string | null;
   category_id: string | null;

@@ -175,7 +175,7 @@ export function FinanceMovementsPage() {
                   <div>
                     <strong>{movement.reason}</strong>
                     <span>
-                      {accountById.get(movement.account_id)?.name ?? 'Cuenta'}
+                      {movement.account_id ? (accountById.get(movement.account_id)?.name ?? 'Cuenta') : 'Pagado desde la tienda'}
                       {movement.related_account_id ? ` → ${accountById.get(movement.related_account_id)?.name ?? 'Cuenta'}` : ''}
                       {movement.category_id ? ` · ${categoryById.get(movement.category_id)?.name ?? 'Categoría'}` : ''}
                       {` · ${new Date(movement.occurred_at).toLocaleString()}`}

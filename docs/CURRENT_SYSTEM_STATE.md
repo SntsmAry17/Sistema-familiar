@@ -86,7 +86,12 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 
 - Núcleo compartido `finance_accounts`, `finance_categories`, `finance_movements`, `finance_budgets`, `finance_goals`, `finance_obligations` (workspace-scoped, RLS, saldos por cuenta).
 - `FinanceNav` con menú lateral completo en ambos espacios: resumen, cuentas, movimientos, presupuestos, metas, obligaciones, transferencias, simulaciones, respaldos y diagnóstico.
-- `register_inter_space_transfer` mueve dinero Tienda ↔ Familia/Personal; el efectivo comercial se actualiza aunque la jornada esté cerrada (`add_cash_movement` fuera de jornada).
+- `transfer_store_to_finance` / `transfer_finance_to_store` mueven dinero Tienda ↔ Familia/Personal (efectivo comercial compartido, funciona con la jornada cerrada, una sola transacción, enlazado por `source_cash_movement_id`).
+- `transfer_finance_to_finance`: Familia ↔ Personal con movimientos cruzados (`related_finance_movement_id`) y permisos validados en ambos espacios.
+- `transfer_store_to_goal`: aportación de Tienda directa a una meta — entra a la cuenta elegida y queda reservado; rechaza exceso sobre el objetivo.
+- `pay_finance_expense_from_store`: gasto familiar/personal pagado desde la tienda — baja el efectivo comercial y registra el gasto con `account_id` nulo (nunca infla el saldo del espacio).
+- Reversión de transferencias = transferencia compensatoria en sentido contrario (conserva historial y valida disponibilidad); `finance_movements.account_id` admite nulo solo para gastos directos externos.
+- `get_family_store_consumption` sirve a Familia (`family_consumption`) y Personal (`personal_consumption`).
 - Tipos de cuenta: efectivo, banco, ahorro, billetera digital (`digital_wallet`), otra. Metas: aportación (reserva) y `release_finance_goal` (liberación) — nunca crean saldo adicional. `reverse_finance_movement` genera asiento contrario enlazado conservando el original. `delete_finance_account` solo borra cuentas sin movimientos (con historial → desactivar).
 - `finance_simulations` + `run_finance_simulation`: plan de ahorro, remuneración desde utilidad de tienda, reducción de gastos.
 - Las pantallas provisionales fueron sustituidas por módulos operativos reales.
