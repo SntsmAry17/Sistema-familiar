@@ -25,6 +25,7 @@ Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
 | 14 | `20261228000000_shared_cash_reuse.sql` |
 | 15 | `20261229000000_workspace_backups.sql` |
 | 16 | `20261230000000_diagnostics.sql` |
+| 17 | `20261231000000_open_stock_decrement_order.sql` |
 
 Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 "Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).

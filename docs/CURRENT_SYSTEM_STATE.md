@@ -20,6 +20,7 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `20261228000000_shared_cash_reuse.sql`
 - `20261229000000_workspace_backups.sql`
 - `20261230000000_diagnostics.sql`
+- `20261231000000_open_stock_decrement_order.sql`
 
 ## Efectivo físico: un solo fondo compartido
 
@@ -87,6 +88,11 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `workspace_backups`: `create_workspace_backup` archiva snapshot JSON de todas las tablas del espacio; lista, descarga (`get_workspace_backup`) y eliminación. Restauración pendiente (destructiva, requiere mapeo de dependencias).
 - `get_workspace_diagnostics`: pendientes (CxC, CxP, pedidos, recargas, obligaciones), jornadas/turnos abiertos, sin stock, respaldos — visible en los tres espacios.
 - PWA básica: `manifest.webmanifest`, icono SVG, `theme-color`.
+
+## Incidencias detectadas en la regresión de fase 1 (resueltas)
+
+- **ALTA — `complete_sale` fallaba al vender stock suelto cuando `open_quantity = quantity`**: el core rebajaba `quantity` antes que `open` y el check `open_within_total` abortaba. Además, un reintento idempotente devolvía la respuesta cacheada pero repetía consumo de saldo electrónico, `recharge_operations` y descuento de `open`. Corregido en `20261231000000`: retorno anticipado idempotente + descuento de `open` antes del core.
+- El "efectivo contado" en apertura/cierre es el **total del cajón físico** (compartido + fondos `reserve`/`bank`/`other` activos); contar solo el saldo libre genera una "diferencia" legítima registrada como ajuste.
 
 ## Pendientes conocidos
 

@@ -49,6 +49,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | ALTA | Wrapper de grano descontaba `open_quantity` también en ventas de servicios digitales (habría roto toda venta de recarga) | Corregido en `20261219`: `item_type <> 'digital_service'` |
 | ALTA | Typecheck de HEAD fallaba por caché de `tsc -b` (fixtures sin campos nuevos de Bloque F) | Fixtures + `open_stock` corregidos; typecheck limpio real |
 | MEDIA | `save_recharge_company` no persistía `presentation_id`/`ebalance_amount` en paquetes nuevos | Wrapper los sincroniza por id o nombre+precio |
+| ALTA | `complete_sale` violaba `open_within_total` al vender lo suelto final y un reintento idempotente duplicaba consumo de saldo/stock | Corregido en `20261231`: retorno idempotente anticipado + descuento de `open` previo al core |
 | MEDIA | Devoluciones de recarga no documentan que el saldo queda consumido | Documentado; reposición manual vía ajuste auditado |
 
 ## Requisitos pendientes o parciales (relación exacta)
@@ -82,8 +83,8 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 
 ## Pruebas que el propietario debe ejecutar en Supabase real
 
-1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics.
-2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 15, incluyendo `register_purchase`, `receive_supplier_order`, `get_accounting_summary`, `register_inter_space_transfer`, `run_finance_simulation`, `reset_test_workspace`, `create_workspace_backup`, `get_workspace_diagnostics`).
+1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics, `20261231` open_stock_decrement_order.
+2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 15+, incluyendo `register_purchase`, `receive_supplier_order`, `get_accounting_summary`, `register_inter_space_transfer`, `run_finance_simulation`, `reset_test_workspace`, `create_workspace_backup`, `get_workspace_diagnostics`).
 3. Jornada completa con usuario real (§173): apertura con saldo anterior, dos turnos, ventas, devolución, cierre, venta rápida, reapertura.
 4. Roles: intentar `register_ebalance_movement` con `store_cashier` (debe fallar), vender con cajero (debe pasar).
 5. Recarga real: comprar saldo, vender denominación y paquete con `ebalance_amount`, confirmar operación, verificar saldo.
