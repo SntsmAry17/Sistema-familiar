@@ -37,6 +37,7 @@ Aplicar en el SQL Editor del proyecto o vía `supabase db push`, en este orden:
 | 26 | `20270109000000_statistics.sql` |
 | 27 | `20270110000000_store_simulations.sql` |
 | 28 | `20270111000000_user_admin.sql` |
+| 29 | `20270112000000_test_env_tools.sql` |
 
 Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 "Pruebas que el propietario debe ejecutar en Supabase real" (deben existir las 15 RPC listadas).

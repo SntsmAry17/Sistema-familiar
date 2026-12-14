@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { canAccessWorkspaceType, clearTestWorkspaces, getWorkspaceForType } from '../../lib/access';
 import { getWorkspaceRoleLabel, getHouseholdRoleLabel } from '../../lib/labels';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
-import { createTestWorkspace, resetTestWorkspace } from '../../services/accessService';
+import { createTestWorkspace, previewTestReset, resetTestWorkspace, seedTestWorkspace } from '../../services/accessService';
 import { readableError } from '../../services/inventoryService';
 import type { WorkspaceType } from '../../types';
 
@@ -92,12 +92,40 @@ export function DashboardPage() {
 
   const resetTest = async (workspaceId: string, workspaceName: string) => {
     if (!supabase) return;
-    if (!window.confirm(`Reiniciar «${workspaceName}»? Se borrarán sus datos operativos conservando la configuración.`)) return;
+    try {
+      const preview = await previewTestReset(supabase, workspaceId);
+      const rows = Object.entries(preview.will_delete ?? {}).map(([name, count]) => `${name}: ${count}`).join(', ');
+      const answer = window.prompt(
+        `MODO DE PRUEBAS — Reinicio de «${workspaceName}».\n` +
+        `Se eliminarán: ${rows || 'sin registros operativos'}.\n` +
+        `Se conservarán: ${preview.will_keep.join(', ')}.\n` +
+        `Escribe REINICIAR PRUEBAS para confirmar.`,
+      );
+      if (answer !== 'REINICIAR PRUEBAS') return;
+    } catch (err) {
+      setTestError(readableError(err));
+      return;
+    }
     setTestError(null);
     setBusy(true);
     try {
       await resetTestWorkspace(supabase, workspaceId);
       setTestNotice('Espacio de pruebas reiniciado.');
+      await refreshContext();
+    } catch (err) {
+      setTestError(readableError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const seedTest = async (workspaceId: string) => {
+    if (!supabase) return;
+    setTestError(null);
+    setBusy(true);
+    try {
+      await seedTestWorkspace(supabase, workspaceId);
+      setTestNotice('Datos ficticios generados en el espacio de pruebas.');
       await refreshContext();
     } catch (err) {
       setTestError(readableError(err));
@@ -160,10 +188,12 @@ export function DashboardPage() {
                 <li key={workspace.id}>
                   <div>
                     <strong>{workspace.name}</strong>
+                    <span className="badge badge-admin">MODO DE PRUEBAS</span>
                     <span>{TEST_TYPE_LABELS[workspace.type] ?? workspace.type}</span>
                   </div>
                   <div className="button-row">
                     <Link className="button button-secondary" to={`${TEST_TYPE_PATHS[workspace.type]}?ws=${workspace.id}`}>Entrar</Link>
+                    <Button type="button" variant="secondary" disabled={busy} onClick={() => void seedTest(workspace.id)}>Datos ficticios</Button>
                     <Button type="button" variant="secondary" disabled={busy} onClick={() => void resetTest(workspace.id, workspace.name)}>Reiniciar</Button>
                   </div>
                 </li>

@@ -75,3 +75,24 @@ export async function resetTestWorkspace(client: SupabaseClient, workspaceId: st
   });
   if (error) throw error;
 }
+
+export interface TestResetPreview {
+  workspace_name: string;
+  will_delete: Record<string, number> | null;
+  will_keep: string[];
+}
+
+export async function previewTestReset(client: SupabaseClient, workspaceId: string): Promise<TestResetPreview> {
+  const { data, error } = await client.rpc('preview_test_reset', {
+    p_workspace_id: workspaceId,
+  });
+  if (error) throw error;
+  return data as TestResetPreview;
+}
+
+export async function seedTestWorkspace(client: SupabaseClient, workspaceId: string): Promise<void> {
+  const { error } = await client.rpc('seed_test_workspace', {
+    p_workspace_id: workspaceId,
+  });
+  if (error) throw error;
+}

@@ -102,6 +102,12 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `get_finance_summary` incluye `store_contributions` (aportaciones Tienda→Familia del periodo) y `get_family_store_consumption` lista el consumo familiar de mercancía valorado al coste conocido (sin venta ficticia ni salida monetaria); tarjetas dedicadas en el inicio familiar junto a acciones rápidas.
 - Categorías de gasto/ingreso sembradas en los espacios familiares y personales existentes (Alimentación, Vivienda, Servicios, Educación, Transporte, Salud, Compras, Otros; Salario, Aportación de tienda/integrante, Ingreso externo, Otros ingresos).
 
+## Entorno de pruebas
+
+- Espacios `is_test` por tipo y hogar, con índices únicos independientes de los reales.
+- `create_test_workspace`, `seed_test_workspace` (datos ficticios mínimos: unidad, categoría, producto, cuenta con saldo, meta), `preview_test_reset` (conteo previo de registros afectados y datos conservados) y `reset_test_workspace` (borrado operativo completo por dominio: ventas, devoluciones, deudas, compras, devoluciones de compra, caja, jornadas, inventario, recargas o módulo financiero según tipo; conserva catálogo, proveedores, clientes, cuentas y membresías).
+- Panel en el dashboard (solo admin del hogar): crear, entrar (`?ws=`), generar datos ficticios y reiniciar con confirmación escrita `REINICIAR PRUEBAS` y etiqueta permanente «MODO DE PRUEBAS».
+
 ## Usuarios y accesos
 
 - `list_household_users`: miembros del hogar con correo, estado, rol de hogar, fecha de alta y accesos por espacio (admin de hogar o de espacio).
