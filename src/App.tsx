@@ -30,8 +30,13 @@ import { SupplierOrdersPage } from './features/store/SupplierOrdersPage';
 import { AccountingPage } from './features/store/AccountingPage';
 import { StatisticsPage } from './features/store/StatisticsPage';
 import { PendingFeaturePage } from './features/store/PendingFeaturePage';
-import { FamilyPage } from './features/family/FamilyPage';
-import { PersonalPage } from './features/personal/PersonalPage';
+import { FinanceHomePage } from './features/finance/FinanceHomePage';
+import { FinanceAccountsPage } from './features/finance/FinanceAccountsPage';
+import { FinanceMovementsPage } from './features/finance/FinanceMovementsPage';
+import { FinanceBudgetsPage } from './features/finance/FinanceBudgetsPage';
+import { FinanceGoalsPage } from './features/finance/FinanceGoalsPage';
+import { FinanceObligationsPage } from './features/finance/FinanceObligationsPage';
+import { FinanceCategoriesPage } from './features/finance/FinanceCategoriesPage';
 
 export default function App() {
   useEffect(() => {
@@ -86,10 +91,22 @@ export default function App() {
               <Route path="historial" element={<HistoryPage />} />
             </Route>
             <Route path="/app/familia" element={<WorkspaceRoute type="family" />}>
-              <Route index element={<FamilyPage />} />
+              <Route index element={<FinanceHomePage key="family-home" />} />
+              <Route path="cuentas" element={<FinanceAccountsPage key="family-accounts" />} />
+              <Route path="movimientos" element={<FinanceMovementsPage key="family-movements" />} />
+              <Route path="presupuestos" element={<FinanceBudgetsPage key="family-budgets" />} />
+              <Route path="metas" element={<FinanceGoalsPage key="family-goals" />} />
+              <Route path="obligaciones" element={<FinanceObligationsPage key="family-obligations" />} />
+              <Route path="categorias" element={<FinanceCategoriesPage key="family-categories" />} />
             </Route>
             <Route path="/app/personal" element={<WorkspaceRoute type="personal" />}>
-              <Route index element={<PersonalPage />} />
+              <Route index element={<FinanceHomePage key="personal-home" />} />
+              <Route path="cuentas" element={<FinanceAccountsPage key="personal-accounts" />} />
+              <Route path="movimientos" element={<FinanceMovementsPage key="personal-movements" />} />
+              <Route path="presupuestos" element={<FinanceBudgetsPage key="personal-budgets" />} />
+              <Route path="metas" element={<FinanceGoalsPage key="personal-goals" />} />
+              <Route path="obligaciones" element={<FinanceObligationsPage key="personal-obligations" />} />
+              <Route path="categorias" element={<FinanceCategoriesPage key="personal-categories" />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/app" replace />} />

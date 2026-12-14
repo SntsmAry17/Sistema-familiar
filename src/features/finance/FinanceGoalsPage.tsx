@@ -1,0 +1,174 @@
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, Field, Loading } from '../../components/ui';
+import { formatMoney, newIdempotencyKey } from '../../lib/inventory';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import {
+  contributeFinanceGoal,
+  fetchFinanceAccounts,
+  fetchFinanceGoals,
+  saveFinanceGoal,
+} from '../../services/financeService';
+import { readableError } from '../../services/inventoryService';
+import type { FinanceAccount, FinanceGoal } from '../../types';
+import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
+import { canWriteFinance } from './FinanceNav';
+
+export function FinanceGoalsPage() {
+  const { workspace, role } = useWorkspaceOutletContext();
+  const canWrite = canWriteFinance(role);
+  const [goals, setGoals] = useState<FinanceGoal[]>([]);
+  const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
+  const [name, setName] = useState('');
+  const [targetAmount, setTargetAmount] = useState('');
+  const [targetDate, setTargetDate] = useState('');
+  const [contributeId, setContributeId] = useState('');
+  const [contributeAccount, setContributeAccount] = useState('');
+  const [contributeAmount, setContributeAmount] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const [goalRows, accountRows] = await Promise.all([
+        fetchFinanceGoals(workspace.id),
+        fetchFinanceAccounts(workspace.id),
+      ]);
+      setGoals(goalRows);
+      setAccounts(accountRows);
+      setContributeAccount((current) => current || accountRows[0]?.id || '');
+    } catch (err) {
+      setError(readableError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [workspace.id]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      await saveFinanceGoal({
+        workspace_id: workspace.id,
+        name,
+        target_amount: Number(targetAmount || 0),
+        target_date: targetDate || undefined,
+      });
+      setNotice('Meta creada.');
+      setName('');
+      setTargetAmount('');
+      setTargetDate('');
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
+
+  const contribute = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      await contributeFinanceGoal({
+        workspace_id: workspace.id,
+        goal_id: contributeId,
+        account_id: contributeAccount,
+        amount: Number(contributeAmount || 0),
+        idempotency_key: newIdempotencyKey(),
+      });
+      setNotice('Aportación registrada.');
+      setContributeId('');
+      setContributeAmount('');
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
+
+  const closeGoal = async (goal: FinanceGoal) => {
+    setError(null);
+    try {
+      await saveFinanceGoal({ workspace_id: workspace.id, id: goal.id, status: 'inactive' });
+      await load();
+    } catch (err) {
+      setError(readableError(err));
+    }
+  };
+
+  return (
+    <div className="store-page">
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">Finanzas</p>
+          <h2>Metas y ahorros</h2>
+          <p className="muted">Las aportaciones salen de una cuenta y acumulan en la meta.</p>
+        </div>
+      </header>
+      {!isSupabaseConfigured ? <Alert tone="info">Configura Supabase para gestionar metas.</Alert> : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {notice ? <Alert tone="success">{notice}</Alert> : null}
+      {loading ? <Loading label="Cargando metas…" /> : null}
+
+      {!loading ? (
+        <div className="settings-grid">
+          {canWrite ? (
+            <Card>
+              <h3>Nueva meta</h3>
+              <form onSubmit={submit}>
+                <Field label="Nombre" htmlFor="fg-name"><input id="fg-name" value={name} onChange={(event) => setName(event.target.value)} required /></Field>
+                <Field label="Monto objetivo" htmlFor="fg-target"><input id="fg-target" type="number" min="0.01" step="0.01" value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} required /></Field>
+                <Field label="Fecha objetivo" htmlFor="fg-date"><input id="fg-date" type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} /></Field>
+                <Button type="submit">Crear meta</Button>
+              </form>
+            </Card>
+          ) : null}
+          <Card>
+            <h3>Metas</h3>
+            <ul className="entity-list">
+              {goals.map((goal) => (
+                <li key={goal.id}>
+                  <div>
+                    <strong>{goal.name}</strong>
+                    <span>{formatMoney(goal.current_amount)} de {formatMoney(goal.target_amount)}{goal.target_date ? ` · ${goal.target_date}` : ''}</span>
+                    <div className="stats-bar"><span style={{ width: `${Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100))}%` }} /></div>
+                  </div>
+                  <span className="badge">{Math.round((goal.current_amount / goal.target_amount) * 100)}%</span>
+                  {canWrite && goal.status === 'active' ? (
+                    <div className="button-row">
+                      <Button type="button" variant="secondary" onClick={() => setContributeId(goal.id)}>Aportar</Button>
+                      <Button type="button" variant="secondary" onClick={() => void closeGoal(goal)}>Cerrar</Button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+              {goals.length === 0 ? <li><div><strong>Sin metas definidas</strong></div></li> : null}
+            </ul>
+          </Card>
+          {contributeId ? (
+            <Card>
+              <h3>Aportar a meta</h3>
+              <form onSubmit={contribute}>
+                <Field label="Cuenta de origen" htmlFor="fgc-account">
+                  <select id="fgc-account" value={contributeAccount} onChange={(event) => setContributeAccount(event.target.value)} required>
+                    {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {formatMoney(account.current_balance)}</option>)}
+                  </select>
+                </Field>
+                <Field label="Monto" htmlFor="fgc-amount"><input id="fgc-amount" type="number" min="0.01" step="0.01" value={contributeAmount} onChange={(event) => setContributeAmount(event.target.value)} required /></Field>
+                <div className="button-row">
+                  <Button type="submit">Aportar</Button>
+                  <Button type="button" variant="secondary" onClick={() => setContributeId('')}>Cancelar</Button>
+                </div>
+              </form>
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

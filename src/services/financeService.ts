@@ -1,0 +1,215 @@
+import type { PostgrestError } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+import { readableError } from './inventoryService';
+import type {
+  EntityStatus,
+  FinanceAccount,
+  FinanceAccountType,
+  FinanceBudget,
+  FinanceCategory,
+  FinanceCategoryKind,
+  FinanceGoal,
+  FinanceMovement,
+  FinanceMovementKind,
+  FinanceObligation,
+  FinanceObligationFrequency,
+  FinanceSummary,
+} from '../types';
+
+function requireSupabase() {
+  if (!supabase) throw new Error('Configura Supabase antes de usar el módulo financiero.');
+  return supabase;
+}
+
+function throwIfError(error: PostgrestError | null): void {
+  if (error) throw error;
+}
+
+async function rpc<T>(name: string, payload: Record<string, unknown>): Promise<T> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc(name, payload);
+  throwIfError(error);
+  return data as T;
+}
+
+export { readableError };
+
+export async function fetchFinanceAccounts(workspaceId: string, includeInactive = false): Promise<FinanceAccount[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('finance_accounts')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('name');
+  if (!includeInactive) query = query.eq('status', 'active');
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as FinanceAccount[];
+}
+
+export async function saveFinanceAccount(input: {
+  workspace_id: string;
+  id?: string;
+  name: string;
+  account_type?: FinanceAccountType;
+  opening_balance?: number;
+  notes?: string;
+  status?: EntityStatus;
+}): Promise<{ account_id: string; current_balance: number }> {
+  return rpc('save_finance_account', input);
+}
+
+export async function fetchFinanceCategories(workspaceId: string): Promise<FinanceCategory[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('finance_categories')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'active')
+    .order('name');
+  throwIfError(error);
+  return (data ?? []) as FinanceCategory[];
+}
+
+export async function saveFinanceCategory(input: {
+  workspace_id: string;
+  id?: string;
+  name: string;
+  kind: FinanceCategoryKind;
+  status?: EntityStatus;
+}): Promise<{ category_id: string }> {
+  return rpc('save_finance_category', input);
+}
+
+export async function fetchFinanceMovements(workspaceId: string, limit = 100): Promise<FinanceMovement[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('finance_movements')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('occurred_at', { ascending: false })
+    .limit(limit);
+  throwIfError(error);
+  return (data ?? []) as FinanceMovement[];
+}
+
+export async function registerFinanceMovement(input: {
+  workspace_id: string;
+  kind: FinanceMovementKind;
+  account_id: string;
+  related_account_id?: string;
+  category_id?: string;
+  amount: number;
+  reason: string;
+  idempotency_key: string;
+}): Promise<{ movement_id: string }> {
+  return rpc('register_finance_movement', input);
+}
+
+export async function fetchFinanceBudgets(workspaceId: string): Promise<FinanceBudget[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('finance_budgets')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('period_month', { ascending: false });
+  throwIfError(error);
+  return (data ?? []) as FinanceBudget[];
+}
+
+export async function saveFinanceBudget(input: {
+  workspace_id: string;
+  category_id: string;
+  period_month?: string;
+  limit_amount: number;
+  notes?: string;
+}): Promise<{ budget_id: string; period_month: string }> {
+  return rpc('save_finance_budget', input);
+}
+
+export async function fetchFinanceGoals(workspaceId: string): Promise<FinanceGoal[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('finance_goals')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('name');
+  throwIfError(error);
+  return (data ?? []) as FinanceGoal[];
+}
+
+export async function saveFinanceGoal(input: {
+  workspace_id: string;
+  id?: string;
+  name?: string;
+  target_amount?: number;
+  target_date?: string;
+  notes?: string;
+  status?: EntityStatus;
+}): Promise<{ goal_id: string }> {
+  return rpc('save_finance_goal', input);
+}
+
+export async function contributeFinanceGoal(input: {
+  workspace_id: string;
+  goal_id: string;
+  account_id: string;
+  amount: number;
+  reason?: string;
+  idempotency_key: string;
+}): Promise<{ movement_id: string }> {
+  return rpc('contribute_finance_goal', input);
+}
+
+export async function fetchFinanceObligations(workspaceId: string, activeOnly = false): Promise<FinanceObligation[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('finance_obligations')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('due_date', { ascending: true, nullsFirst: false });
+  if (activeOnly) query = query.eq('status', 'active');
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as FinanceObligation[];
+}
+
+export async function saveFinanceObligation(input: {
+  workspace_id: string;
+  id?: string;
+  name?: string;
+  original_amount?: number;
+  due_date?: string;
+  frequency?: FinanceObligationFrequency;
+  notes?: string;
+  status?: EntityStatus;
+}): Promise<{ obligation_id: string }> {
+  return rpc('save_finance_obligation', input);
+}
+
+export async function payFinanceObligation(input: {
+  workspace_id: string;
+  obligation_id: string;
+  account_id: string;
+  amount: number;
+  category_id?: string;
+  reason?: string;
+  idempotency_key: string;
+}): Promise<{ movement_id: string }> {
+  return rpc('pay_finance_obligation', input);
+}
+
+export async function fetchFinanceSummary(
+  workspaceId: string,
+  from?: string,
+  to?: string,
+): Promise<FinanceSummary> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_finance_summary', {
+    p_workspace_id: workspaceId,
+    p_from: from || null,
+    p_to: to || null,
+  });
+  throwIfError(error);
+  return data as FinanceSummary;
+}

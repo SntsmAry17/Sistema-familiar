@@ -8,6 +8,7 @@ import type { WorkspaceType } from '../../types';
 import { StoreScannerProvider } from '../store/ScannerContext';
 import { StoreCashProvider } from '../store/CashContext';
 import { StoreNav } from '../store/StoreNav';
+import { FinanceNav } from '../finance/FinanceNav';
 
 export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
   const { user, workspaces, workspaceMemberships } = useAuth();
@@ -30,16 +31,16 @@ export function WorkspaceRoute({ type }: { type: WorkspaceType }) {
 
   const content = (
     <WorkspaceLayout workspace={workspace} role={membership.role}>
-      {type === 'store' ? (
-        <div className="store-layout">
+      <div className="store-layout">
+        {type === 'store' ? (
           <StoreNav role={membership.role} workspace={workspace} />
-          <div className="store-content">
-            <Outlet context={outletContext} />
-          </div>
+        ) : (
+          <FinanceNav role={membership.role} workspace={workspace} />
+        )}
+        <div className="store-content">
+          <Outlet context={outletContext} />
         </div>
-      ) : (
-        <Outlet context={outletContext} />
-      )}
+      </div>
     </WorkspaceLayout>
   );
 
