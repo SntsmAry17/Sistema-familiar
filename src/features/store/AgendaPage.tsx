@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Loading } from '../../components/ui';
-import { formatQuantity } from '../../lib/inventory';
+import { formatMoney, formatQuantity } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { fetchProductRequests, updateProductRequestStatus } from '../../services/commercialService';
+import {
+  fetchProductRequests,
+  fetchSupplierOrders,
+  fetchSuppliers,
+  updateProductRequestStatus,
+} from '../../services/commercialService';
 import { fetchCatalog, readableError } from '../../services/inventoryService';
-import type { CatalogProduct, ProductRequest } from '../../types';
+import type { CatalogProduct, ProductRequest, Supplier, SupplierOrder } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { StoreShell } from './StoreShell';
 
@@ -14,6 +20,8 @@ export function AgendaPage() {
   const [requests, setRequests] = useState<ProductRequest[]>([]);
   const [lowStock, setLowStock] = useState<CatalogProduct[]>([]);
   const [outStock, setOutStock] = useState<CatalogProduct[]>([]);
+  const [orders, setOrders] = useState<SupplierOrder[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,14 +32,18 @@ export function AgendaPage() {
     }
     setLoading(true);
     try {
-      const [requestRows, low, out] = await Promise.all([
+      const [requestRows, low, out, orderRows, supplierRows] = await Promise.all([
         fetchProductRequests(workspace.id),
         fetchCatalog(workspace.id, { status: 'active', stockState: 'low', pageSize: 10, includeCosts: false }),
         fetchCatalog(workspace.id, { status: 'active', stockState: 'out', pageSize: 10, includeCosts: false }),
+        fetchSupplierOrders(workspace.id),
+        fetchSuppliers(workspace.id),
       ]);
       setRequests(requestRows);
       setLowStock(low.products);
       setOutStock(out.products);
+      setOrders(orderRows);
+      setSuppliers(supplierRows);
     } catch (err) {
       setError(readableError(err));
     } finally {
@@ -42,6 +54,9 @@ export function AgendaPage() {
   useEffect(() => { void load(); }, [load]);
 
   const pendingRequests = requests.filter((request) => request.status === 'active');
+  const openOrders = orders.filter((order) => order.status === 'pending' || order.status === 'ordered');
+  const suppliersById = new Map(suppliers.map((supplier) => [supplier.id, supplier]));
+  const scheduledSuppliers = suppliers.filter((supplier) => supplier.visit_days || supplier.order_days || supplier.delivery_days);
 
   return (
     <StoreShell>
@@ -89,9 +104,48 @@ export function AgendaPage() {
             </Card>
 
             <Card>
-              <h3>Lista de compras</h3>
-              <p className="muted">La lista consolidada por proveedor y día de visita se implementará en la Fase 4. Por ahora, revisa agotados y existencias bajas.</p>
-              <span className="badge badge-pending">Pendiente</span>
+              <div className="pos-section-heading"><h3>Pedidos a proveedores</h3><span className="badge">{openOrders.length}</span></div>
+              <ul className="entity-list">
+                {openOrders.map((order) => {
+                  const estimate = (order.items ?? []).reduce((sum, item) => sum + item.quantity * (item.unit_cost ?? 0), 0);
+                  return (
+                    <li key={order.id}>
+                      <div>
+                        <strong>{suppliersById.get(order.supplier_id ?? '')?.name ?? 'Sin proveedor'}</strong>
+                        <span>
+                          {`${order.items?.length ?? 0} líneas · estimado ${formatMoney(estimate)}`}
+                          {order.expected_date ? ` · esperado ${order.expected_date}` : ''}
+                        </span>
+                      </div>
+                      <span className="badge">{order.status === 'ordered' ? 'Ordenado' : 'Pendiente'}</span>
+                    </li>
+                  );
+                })}
+                {openOrders.length === 0 ? <li><div><strong>No hay pedidos abiertos</strong><span>Registra pedidos desde la sección Compras.</span></div></li> : null}
+              </ul>
+              <Link className="button button-secondary" to="/app/tienda/pedidos">Ir a pedidos</Link>
+            </Card>
+
+            <Card>
+              <div className="pos-section-heading"><h3>Calendario de proveedores</h3><span className="badge">{scheduledSuppliers.length}</span></div>
+              <ul className="entity-list">
+                {scheduledSuppliers.map((supplier) => (
+                  <li key={supplier.id}>
+                    <div>
+                      <strong>{supplier.name}</strong>
+                      <span>
+                        {[
+                          supplier.visit_days ? `Visita: ${supplier.visit_days}` : null,
+                          supplier.order_days ? `Pedido: ${supplier.order_days}` : null,
+                          supplier.delivery_days ? `Entrega: ${supplier.delivery_days}` : null,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                    <span className="badge">{supplier.payment_terms ?? 'Contado'}</span>
+                  </li>
+                ))}
+                {scheduledSuppliers.length === 0 ? <li><div><strong>Sin calendario de proveedores</strong><span>Agrega días de visita, pedido o entrega al editar cada proveedor.</span></div></li> : null}
+              </ul>
             </Card>
           </div>
         ) : null}

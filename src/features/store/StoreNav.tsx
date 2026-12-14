@@ -72,6 +72,7 @@ const GROUPS: NavGroup[] = [
     icon: Truck,
     items: [
       { to: '/app/tienda/proveedores', label: 'Proveedores', icon: Truck, manageOnly: true },
+      { to: '/app/tienda/pedidos', label: 'Pedidos', icon: ClipboardList, manageOnly: true },
       { to: '/app/tienda/compras', label: 'Compras', icon: PackagePlus, manageOnly: true },
       { to: '/app/tienda/cuentas-por-pagar', label: 'Cuentas por pagar', icon: HandCoins, manageOnly: true },
     ],

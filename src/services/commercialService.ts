@@ -53,7 +53,11 @@ import type {
   SaveRechargeCompanyPayload,
   Supplier,
   SupplierDebt,
+  SupplierOrder,
+  SupplierOrderItem,
   SupplierPayment,
+  SaveSupplierOrderPayload,
+  ReceiveSupplierOrderPayload,
   Purchase,
   PurchaseItem,
 } from '../types';
@@ -814,4 +818,44 @@ export async function fetchSupplierPayments(workspaceId: string, debtIds?: strin
 
 export async function registerSupplierPayment(payload: RegisterSupplierPaymentPayload): Promise<{ payment_id: string; cash_movement_id: string }> {
   return rpc('register_supplier_payment', payload as unknown as Record<string, unknown>);
+}
+
+export async function fetchSupplierOrders(workspaceId: string, limit = 100): Promise<SupplierOrder[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('supplier_orders')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  throwIfError(error);
+  const orders = (data ?? []) as SupplierOrder[];
+  if (!orders.length) return orders;
+
+  const { data: items, error: itemsError } = await client
+    .from('supplier_order_items')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .in('order_id', orders.map((order) => order.id));
+  throwIfError(itemsError);
+
+  const itemsByOrder = new Map<string, SupplierOrderItem[]>();
+  for (const item of (items ?? []) as SupplierOrderItem[]) {
+    const list = itemsByOrder.get(item.order_id) ?? [];
+    list.push(item);
+    itemsByOrder.set(item.order_id, list);
+  }
+  return orders.map((order) => ({ ...order, items: itemsByOrder.get(order.id) ?? [] }));
+}
+
+export async function saveSupplierOrder(payload: SaveSupplierOrderPayload): Promise<{ order_id: string }> {
+  return rpc('save_supplier_order', payload as unknown as Record<string, unknown>);
+}
+
+export async function markSupplierOrderOrdered(payload: { workspace_id: string; order_id: string }): Promise<{ order_id: string; status: string }> {
+  return rpc('mark_supplier_order_ordered', payload as unknown as Record<string, unknown>);
+}
+
+export async function receiveSupplierOrder(payload: ReceiveSupplierOrderPayload): Promise<Record<string, unknown>> {
+  return rpc('receive_supplier_order', payload as unknown as Record<string, unknown>);
 }

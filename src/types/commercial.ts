@@ -620,3 +620,56 @@ export interface RegisterSupplierPaymentPayload {
   notes?: string;
   idempotency_key: string;
 }
+
+export type SupplierOrderStatus = 'pending' | 'ordered' | 'received' | 'cancelled';
+
+export interface SupplierOrderItem {
+  id: string;
+  workspace_id: string;
+  order_id: string;
+  product_id: string;
+  presentation_id: string | null;
+  quantity: number;
+  unit_cost: number | null;
+}
+
+export interface SupplierOrder {
+  id: string;
+  workspace_id: string;
+  supplier_id: string | null;
+  purchase_id: string | null;
+  status: SupplierOrderStatus;
+  expected_date: string | null;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  items?: SupplierOrderItem[];
+}
+
+export interface SupplierOrderLineInput {
+  product_id: string;
+  presentation_id?: string;
+  quantity: number;
+  unit_cost?: number;
+}
+
+export interface SaveSupplierOrderPayload {
+  workspace_id: string;
+  id?: string;
+  supplier_id?: string;
+  status?: SupplierOrderStatus;
+  expected_date?: string;
+  notes?: string;
+  items?: SupplierOrderLineInput[];
+}
+
+export interface ReceiveSupplierOrderPayload {
+  workspace_id: string;
+  order_id: string;
+  paid_amount?: number;
+  cash_account_id?: string;
+  invoice_ref?: string;
+  notes?: string;
+  idempotency_key?: string;
+}
