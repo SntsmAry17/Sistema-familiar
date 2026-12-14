@@ -62,6 +62,10 @@ import type {
   SalesStatistics,
   Purchase,
   PurchaseItem,
+  PurchaseReturn,
+  ProductSupplier,
+  ReturnPurchasePayload,
+  PurchaseList,
 } from '../types';
 
 function requireSupabase() {
@@ -860,6 +864,43 @@ export async function markSupplierOrderOrdered(payload: { workspace_id: string; 
 
 export async function receiveSupplierOrder(payload: ReceiveSupplierOrderPayload): Promise<Record<string, unknown>> {
   return rpc('receive_supplier_order', payload as unknown as Record<string, unknown>);
+}
+
+export async function fetchProductSuppliers(workspaceId: string, supplierId?: string): Promise<ProductSupplier[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('product_suppliers')
+    .select('*, products(name)')
+    .eq('workspace_id', workspaceId);
+  if (supplierId) query = query.eq('supplier_id', supplierId);
+  const { data, error } = await query.order('updated_at', { ascending: false });
+  throwIfError(error);
+  return ((data ?? []) as (ProductSupplier & { products?: { name: string } | null })[]).map((row) => ({
+    ...row,
+    product_name: row.products?.name ?? undefined,
+  }));
+}
+
+export async function fetchPurchaseReturns(workspaceId: string, supplierId?: string): Promise<PurchaseReturn[]> {
+  const client = requireSupabase();
+  let query = client
+    .from('purchase_returns')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (supplierId) query = query.eq('supplier_id', supplierId);
+  const { data, error } = await query;
+  throwIfError(error);
+  return (data ?? []) as PurchaseReturn[];
+}
+
+export async function returnPurchase(payload: ReturnPurchasePayload): Promise<Record<string, unknown>> {
+  return rpc('return_purchase', payload as unknown as Record<string, unknown>);
+}
+
+export async function fetchPurchaseList(workspaceId: string): Promise<PurchaseList> {
+  return rpc('get_purchase_list', { p_workspace_id: workspaceId });
 }
 
 export async function fetchAccountingSummary(

@@ -67,8 +67,12 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `suppliers`, `purchases`, `purchase_items`, `supplier_debts`, `supplier_payments` con RLS por workspace.
 - `register_purchase`: valida líneas, inserta compra, repone inventario por `record_inventory_movement`, registra pago en efectivo compartido (`manual_out`, `supplier_payment`) y crea deuda por el saldo no pagado. Idempotente por `claim_inventory_operation`.
 - `register_supplier_payment`: abona deuda con movimiento de efectivo; marca la deuda `inactive` al saldarla.
-- `supplier_orders` + `save_supplier_order`, `mark_supplier_order_ordered`, `receive_supplier_order` (recepción = compra integrada, idempotente).
-- Grupo "Compras" en Tienda: proveedores, compras con recepción, cuentas por pagar, pedidos; la agenda muestra pedidos pendientes de recepción.
+- `supplier_orders` + `save_supplier_order`, `mark_supplier_order_ordered`, `receive_supplier_order` (recepción = compra integrada, idempotente). Recepción **parcial** soportada: `supplier_order_items.received_quantity` + estado `partially_received`; cada recepción genera su compra enlazada.
+- `product_suppliers`: relación proveedor-producto con último coste, precio ofrecido, presentación de compra y última fecha (trigger sobre `purchase_items` + backfill histórico). `is_preferred` alimenta la lista por comprar.
+- `purchase_returns` + `return_purchase`: devolución a proveedor por líneas de la compra original — descuenta inventario vía `record_inventory_movement`, repone efectivo (`refund_amount`) y/o reduce deuda (`debt_reduction`, capada al saldo real). Idempotente.
+- `get_purchase_list`: lista por comprar con bajo stock (+sugerido + proveedor preferido), solicitudes activas y pedidos pendientes.
+- Ficha del distribuidor en `/app/tienda/proveedores/:id`: datos, próxima visita calculada, productos con costes, compras con devolución por línea, deudas/pagos e historial de devoluciones.
+- Grupo "Compras" en Tienda: proveedores, compras con recepción, cuentas por pagar, pedidos; la agenda muestra pedidos pendientes de recepción. Lista por comprar integrada en Compras.
 
 ## Contabilidad y estadísticas
 
@@ -99,6 +103,7 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 ## Incidencias detectadas en la regresión de fase 1 (resueltas)
 
 - **ALTA — `complete_sale` fallaba al vender stock suelto cuando `open_quantity = quantity`**: el core rebajaba `quantity` antes que `open` y el check `open_within_total` abortaba. Además, un reintento idempotente devolvía la respuesta cacheada pero repetía consumo de saldo electrónico, `recharge_operations` y descuento de `open`. Corregido en `20261231000000`: retorno anticipado idempotente + descuento de `open` antes del core.
+- **ALTA — `record_inventory_movement` tenía el mismo fallo de orden**: salidas de stock suelto (devolución a proveedor, consumos, daños, conteos a la baja) violaban `open_within_total` cuando el suelto igualaba el total; y el reintento duplicaba el descuento de `open`. Corregido en `20270103000000` con el mismo patrón (retorno idempotente anticipado + pre-decremento del suelto antes del core).
 - El "efectivo contado" en apertura/cierre es el **total del cajón físico** (compartido + fondos `reserve`/`bank`/`other` activos); contar solo el saldo libre genera una "diferencia" legítima registrada como ajuste.
 
 ## Pendientes conocidos

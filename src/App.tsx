@@ -25,6 +25,7 @@ import { PosTilesPage } from './features/store/PosTilesPage';
 import { AgendaPage } from './features/store/AgendaPage';
 import { SuppliersPage } from './features/store/SuppliersPage';
 import { PurchasesPage } from './features/store/PurchasesPage';
+import { SupplierDetailPage } from './features/store/SupplierDetailPage';
 import { SupplierDebtsPage } from './features/store/SupplierDebtsPage';
 import { SupplierOrdersPage } from './features/store/SupplierOrdersPage';
 import { AccountingPage } from './features/store/AccountingPage';
@@ -80,6 +81,7 @@ export default function App() {
               <Route path="devoluciones" element={<ReturnsPage />} />
               <Route path="agenda" element={<AgendaPage />} />
               <Route path="proveedores" element={<SuppliersPage />} />
+              <Route path="proveedores/:supplierId" element={<SupplierDetailPage />} />
               <Route path="compras" element={<PurchasesPage />} />
               <Route path="cuentas-por-pagar" element={<SupplierDebtsPage />} />
               <Route path="pedidos" element={<SupplierOrdersPage />} />

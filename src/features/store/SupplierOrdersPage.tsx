@@ -18,6 +18,7 @@ import { StoreShell } from './StoreShell';
 const STATUS_LABELS: Record<SupplierOrder['status'], string> = {
   pending: 'Pendiente',
   ordered: 'Ordenado',
+  partially_received: 'Recibido parcial',
   received: 'Recibido',
   cancelled: 'Cancelado',
 };
@@ -43,6 +44,7 @@ export function SupplierOrdersPage() {
   const [lines, setLines] = useState<OrderLine[]>([newLine()]);
   const [notes, setNotes] = useState('');
   const [receivingId, setReceivingId] = useState('');
+  const [receiveQty, setReceiveQty] = useState<Record<string, string>>({});
   const [paidAmount, setPaidAmount] = useState('');
   const [cashAccountId, setCashAccountId] = useState('');
   const [invoiceRef, setInvoiceRef] = useState('');
@@ -87,9 +89,10 @@ export function SupplierOrdersPage() {
   useEffect(() => { void load(); }, [load]);
 
   const supplierById = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier])), [suppliers]);
+  const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
 
   const payableAccounts = accounts.filter((account) => account.status === 'active' && (account.is_shared_cash || account.account_type !== 'sales_drawer'));
-  const openOrders = orders.filter((order) => order.status === 'pending' || order.status === 'ordered');
+  const openOrders = orders.filter((order) => order.status === 'pending' || order.status === 'ordered' || order.status === 'partially_received');
   const closedOrders = orders.filter((order) => order.status === 'received' || order.status === 'cancelled');
 
   const updateLine = (key: number, patch: Partial<OrderLine>) =>
@@ -151,16 +154,30 @@ export function SupplierOrdersPage() {
     setError(null);
     setSaving(true);
     try {
+      const items = (receivingOrder?.items ?? [])
+        .map((item) => ({
+          order_item_id: item.id,
+          quantity: Number(receiveQty[item.id] ?? item.quantity - item.received_quantity),
+        }));
+      if (!items.length || items.every((item) => item.quantity <= 0)) {
+        setError('Indica al menos una cantidad a recibir.');
+        setSaving(false);
+        return;
+      }
       const result = await receiveSupplierOrder({
         workspace_id: workspace.id,
         order_id: receivingId,
+        items,
         paid_amount: Number(paidAmount || 0),
         cash_account_id: cashAccountId || undefined,
         invoice_ref: invoiceRef,
         idempotency_key: newIdempotencyKey(),
       });
-      setNotice(`Pedido recibido: compra por ${formatMoney(Number(result.total_amount ?? 0))}.`);
+      setNotice(result.status === 'received'
+        ? `Pedido recibido: compra por ${formatMoney(Number(result.total_amount ?? 0))}.`
+        : `Recepción parcial registrada: compra por ${formatMoney(Number(result.total_amount ?? 0))}.`);
       setReceivingId('');
+      setReceiveQty({});
       setPaidAmount('');
       setInvoiceRef('');
       await load();
@@ -242,7 +259,7 @@ export function SupplierOrdersPage() {
                     <span className="badge">{STATUS_LABELS[order.status]}</span>
                     <div className="button-row">
                       {order.status === 'pending' ? <Button type="button" variant="secondary" onClick={() => void markOrdered(order)}>Marcar ordenado</Button> : null}
-                      <Button type="button" variant="secondary" onClick={() => setReceivingId(order.id)}>Recibir</Button>
+                      <Button type="button" variant="secondary" onClick={() => { setReceivingId(order.id); setReceiveQty({}); }}>Recibir</Button>
                       <Button type="button" variant="secondary" onClick={() => void cancel(order)}>Cancelar</Button>
                     </div>
                   </li>
@@ -255,6 +272,23 @@ export function SupplierOrdersPage() {
                 <h3>Recibir pedido</h3>
                 <p className="muted">{supplierById.get(receivingOrder.supplier_id ?? '')?.name ?? 'Sin proveedor'} · estimado {formatMoney(orderEstimate(receivingOrder))}</p>
                 <form onSubmit={receive}>
+                  {(receivingOrder.items ?? []).map((item) => (
+                    <Field
+                      key={item.id}
+                      label={`${productById.get(item.product_id)?.name ?? 'Producto'} · pendiente ${item.quantity - item.received_quantity} de ${item.quantity}`}
+                      htmlFor={`receive-qty-${item.id}`}
+                    >
+                      <input
+                        id={`receive-qty-${item.id}`}
+                        type="number"
+                        min="0"
+                        max={item.quantity - item.received_quantity}
+                        step="any"
+                        value={receiveQty[item.id] ?? String(item.quantity - item.received_quantity)}
+                        onChange={(event) => setReceiveQty((current) => ({ ...current, [item.id]: event.target.value }))}
+                      />
+                    </Field>
+                  ))}
                   <Field label="Importe pagado ahora" htmlFor="receive-paid"><input id="receive-paid" type="number" min="0" step="0.01" value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} required /></Field>
                   <Field label="Cuenta que paga" htmlFor="receive-account">
                     <select id="receive-account" value={cashAccountId} onChange={(event) => setCashAccountId(event.target.value)} required={Number(paidAmount || 0) > 0}>

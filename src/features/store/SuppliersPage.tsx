@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Field, Loading } from '../../components/ui';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { fetchSuppliers, saveSupplier } from '../../services/commercialService';
@@ -179,7 +180,7 @@ export function SuppliersPage() {
                 {visible.map((supplier) => (
                   <li key={supplier.id}>
                     <div>
-                      <strong>{supplier.name}</strong>
+                      <strong><Link to={`../proveedores/${supplier.id}`} relative="path">{supplier.name}</Link></strong>
                       <span>
                         {TYPE_LABELS[supplier.supplier_type]}
                         {supplier.phone ? ` · ${supplier.phone}` : ''}
@@ -188,6 +189,7 @@ export function SuppliersPage() {
                     </div>
                     <div className="button-row">
                       {supplier.status === 'inactive' ? <span className="badge">Inactivo</span> : null}
+                      <Link to={`../proveedores/${supplier.id}`} relative="path">Ficha</Link>
                       <Button type="button" variant="secondary" onClick={() => editSupplier(supplier)}>Editar</Button>
                       <Button type="button" variant="secondary" onClick={() => void toggleStatus(supplier)}>{supplier.status === 'active' ? 'Desactivar' : 'Activar'}</Button>
                     </div>

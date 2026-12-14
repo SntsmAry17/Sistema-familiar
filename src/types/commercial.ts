@@ -624,7 +624,7 @@ export interface RegisterSupplierPaymentPayload {
   idempotency_key: string;
 }
 
-export type SupplierOrderStatus = 'pending' | 'ordered' | 'received' | 'cancelled';
+export type SupplierOrderStatus = 'pending' | 'ordered' | 'partially_received' | 'received' | 'cancelled';
 
 export interface SupplierOrderItem {
   id: string;
@@ -633,6 +633,7 @@ export interface SupplierOrderItem {
   product_id: string;
   presentation_id: string | null;
   quantity: number;
+  received_quantity: number;
   unit_cost: number | null;
 }
 
@@ -667,14 +668,76 @@ export interface SaveSupplierOrderPayload {
   items?: SupplierOrderLineInput[];
 }
 
+export interface ReceiveSupplierOrderItemInput {
+  order_item_id: string;
+  quantity: number;
+}
+
 export interface ReceiveSupplierOrderPayload {
   workspace_id: string;
   order_id: string;
+  items?: ReceiveSupplierOrderItemInput[];
   paid_amount?: number;
   cash_account_id?: string;
   invoice_ref?: string;
   notes?: string;
   idempotency_key?: string;
+}
+
+export interface ProductSupplier {
+  id: string;
+  workspace_id: string;
+  product_id: string;
+  supplier_id: string;
+  last_unit_cost: number | null;
+  offered_price: number | null;
+  purchase_presentation_id: string | null;
+  last_purchased_at: string | null;
+  is_preferred: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  product_name?: string;
+}
+
+export interface PurchaseReturn {
+  id: string;
+  workspace_id: string;
+  purchase_id: string;
+  supplier_id: string | null;
+  items: { purchase_item_id: string; product_id: string; quantity: number; unit_cost: number }[];
+  refund_amount: number;
+  debt_reduction: number;
+  cash_account_id: string | null;
+  reason: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface ReturnPurchasePayload {
+  workspace_id: string;
+  purchase_id: string;
+  items: { purchase_item_id: string; quantity: number }[];
+  refund_amount?: number;
+  debt_reduction?: number;
+  cash_account_id?: string;
+  reason?: string;
+  idempotency_key: string;
+}
+
+export interface PurchaseListItem {
+  product_id: string;
+  name: string;
+  stock: number;
+  min_stock: number;
+  suggested: number;
+  supplier: { id: string; name: string } | null;
+}
+
+export interface PurchaseList {
+  low_stock: PurchaseListItem[];
+  requests: { id: string; product_name: string | null; barcode: string | null; status: string; notes: string | null; created_at: string }[];
+  pending_orders: { id: string; supplier: string | null; status: string; expected_date: string | null }[];
 }
 
 export interface AccountingSummary {

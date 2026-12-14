@@ -4,12 +4,13 @@ import { formatMoney, newIdempotencyKey } from '../../lib/inventory';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import {
   fetchCashAccounts,
+  fetchPurchaseList,
   fetchPurchases,
   fetchSuppliers,
   registerPurchase,
 } from '../../services/commercialService';
 import { fetchCatalog, readableError } from '../../services/inventoryService';
-import type { CashAccount, CatalogProduct, Purchase, Supplier } from '../../types';
+import type { CashAccount, CatalogProduct, Purchase, PurchaseList, Supplier } from '../../types';
 import { useWorkspaceOutletContext } from '../workspaces/workspaceContext';
 import { StoreShell } from './StoreShell';
 
@@ -30,6 +31,7 @@ export function PurchasesPage() {
   const [accounts, setAccounts] = useState<CashAccount[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [purchaseList, setPurchaseList] = useState<PurchaseList | null>(null);
   const [supplierId, setSupplierId] = useState('');
   const [lines, setLines] = useState<PurchaseLine[]>([newLine()]);
   const [paidAmount, setPaidAmount] = useState('');
@@ -48,14 +50,16 @@ export function PurchasesPage() {
     }
     setLoading(true);
     try {
-      const [supplierRows, accountRows, purchaseRows] = await Promise.all([
+      const [supplierRows, accountRows, purchaseRows, listRows] = await Promise.all([
         fetchSuppliers(workspace.id),
         fetchCashAccounts(workspace.id),
         fetchPurchases(workspace.id),
+        fetchPurchaseList(workspace.id).catch(() => null),
       ]);
       setSuppliers(supplierRows);
       setAccounts(accountRows);
       setPurchases(purchaseRows);
+      setPurchaseList(listRows);
       setCashAccountId((current) => current || accountRows.find((account) => account.is_shared_cash)?.id || accountRows[0]?.id || '');
 
       const catalogProducts: CatalogProduct[] = [];
@@ -214,6 +218,49 @@ export function PurchasesPage() {
                 <Button type="submit" disabled={saving || !lines.some((line) => line.product_id)}>{saving ? 'Registrando…' : 'Registrar compra'}</Button>
               </form>
             </Card>
+            {purchaseList && (purchaseList.low_stock.length > 0 || purchaseList.requests.length > 0 || purchaseList.pending_orders.length > 0) ? (
+              <Card>
+                <h3>Lista por comprar</h3>
+                <p className="muted">Sugerida por bajo stock, solicitudes de clientes y pedidos pendientes. Las cantidades son sugeridas, no confirmadas.</p>
+                <ul className="entity-list">
+                  {purchaseList.low_stock.map((item) => (
+                    <li key={item.product_id}>
+                      <div>
+                        <strong>{item.name}</strong>
+                        <span>
+                          existencias {item.stock} · mínimo {item.min_stock} · sugerido {item.suggested}
+                          {item.supplier ? ` · ${item.supplier.name}` : ''}
+                        </span>
+                      </div>
+                      <Button type="button" variant="secondary" onClick={() => {
+                        if (item.supplier) setSupplierId(item.supplier.id);
+                        setLines((current) => {
+                          const rest = current.filter((line) => line.product_id || line.quantity);
+                          return [...rest, { key: ++lineKey, product_id: item.product_id, presentation_id: '', quantity: String(item.suggested), unit_cost: '' }];
+                        });
+                      }}>Agregar</Button>
+                    </li>
+                  ))}
+                  {purchaseList.requests.map((request) => (
+                    <li key={request.id}>
+                      <div>
+                        <strong>{request.product_name ?? request.barcode ?? 'Solicitud'}</strong>
+                        <span>Solicitud de cliente{request.notes ? ` · ${request.notes}` : ''}</span>
+                      </div>
+                      <span className="badge">Solicitado</span>
+                    </li>
+                  ))}
+                  {purchaseList.pending_orders.map((order) => (
+                    <li key={order.id}>
+                      <div>
+                        <strong>{order.supplier ?? 'Pedido sin proveedor'}</strong>
+                        <span>{order.status === 'partially_received' ? 'recepción parcial pendiente' : 'pedido pendiente'}{order.expected_date ? ` · esperado ${order.expected_date}` : ''}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ) : null}
             <Card>
               <h3>Historial de compras</h3>
               <ul className="entity-list">

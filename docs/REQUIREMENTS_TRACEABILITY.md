@@ -59,7 +59,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §18–19 | Fondo electrónico compartido entre compañías / multi-proveedor, comisiones | PEND-SUPABASE — `fund_provider_id` verificado en PG; multi-proveedor/comisiones pendientes |
 | §20–21 | Integración automática con operadora (hoy: confirmación manual) | PENDIENTE (bloqueado por API externa) |
 | §23 | Asignación de abonos a líneas concretas de la venta | PENDIENTE |
-| §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PEND-SUPABASE — migraciones `20261220`/`20261221` + páginas verificadas en PG |
+| §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PEND-SUPABASE — migraciones `20261220`/`20261221`/`20270102` + páginas verificadas en PG; ficha, devoluciones, recepción parcial y lista por comprar implementadas |
 | §39–48 | Fase 5 Contabilidad y control financiero | PEND-SUPABASE — `get_accounting_summary` + `AccountingPage` verificados en PG |
 | §49–57 | Fase 6 Estadísticas y exportaciones | PEND-SUPABASE — estadísticas OK en PG; exportaciones/PDF pendientes |
 | §58–68 | Fase 7 Espacio Familia | PEND-SUPABASE — núcleo `finance_*` + menú lateral + páginas verificados en PG |
@@ -83,7 +83,7 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 
 ## Pruebas que el propietario debe ejecutar en Supabase real
 
-1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics, `20261231` open_stock_decrement_order, `20270101` inventory_tools.
+1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics, `20261231` open_stock_decrement_order, `20270101` inventory_tools, `20270102` purchase_tools, `20270103` movement_open_stock_decrement.
 2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 15+, incluyendo `register_purchase`, `receive_supplier_order`, `get_accounting_summary`, `register_inter_space_transfer`, `run_finance_simulation`, `reset_test_workspace`, `create_workspace_backup`, `get_workspace_diagnostics`).
 3. Jornada completa con usuario real (§173): apertura con saldo anterior, dos turnos, ventas, devolución, cierre, venta rápida, reapertura.
 4. Roles: intentar `register_ebalance_movement` con `store_cashier` (debe fallar), vender con cajero (debe pasar).
