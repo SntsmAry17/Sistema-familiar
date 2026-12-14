@@ -9,6 +9,17 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `20261217000000_grain_open_stock.sql`
 - `20261218000000_recharge_ebalance.sql`
 - `20261219000000_recharge_package_consumption.sql`
+- `20261220000000_suppliers_purchases.sql`
+- `20261221000000_supplier_orders.sql`
+- `20261222000000_accounting.sql`
+- `20261223000000_sales_statistics.sql`
+- `20261224000000_finance_core.sql`
+- `20261225000000_inter_space_transfers.sql`
+- `20261226000000_finance_simulations.sql`
+- `20261227000000_test_environment.sql`
+- `20261228000000_shared_cash_reuse.sql`
+- `20261229000000_workspace_backups.sql`
+- `20261230000000_diagnostics.sql`
 
 ## Efectivo físico: un solo fondo compartido
 
@@ -49,15 +60,46 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - El POS habilita la venta real: las opciones agregan líneas al ticket con precio bloqueado; el modal muestra el saldo electrónico, ofrece "Reponer saldo" a administradores/gerentes y lista las recargas pendientes de confirmar.
 - `list_recharge_companies` devuelve `ebalance` y `presentation_id`/`ebalance_amount` por opción.
 
+## Compras, proveedores y cuentas por pagar
+
+- `suppliers`, `purchases`, `purchase_items`, `supplier_debts`, `supplier_payments` con RLS por workspace.
+- `register_purchase`: valida líneas, inserta compra, repone inventario por `record_inventory_movement`, registra pago en efectivo compartido (`manual_out`, `supplier_payment`) y crea deuda por el saldo no pagado. Idempotente por `claim_inventory_operation`.
+- `register_supplier_payment`: abona deuda con movimiento de efectivo; marca la deuda `inactive` al saldarla.
+- `supplier_orders` + `save_supplier_order`, `mark_supplier_order_ordered`, `receive_supplier_order` (recepción = compra integrada, idempotente).
+- Grupo "Compras" en Tienda: proveedores, compras con recepción, cuentas por pagar, pedidos; la agenda muestra pedidos pendientes de recepción.
+
+## Contabilidad y estadísticas
+
+- `get_accounting_summary(workspace, from, to)`: ventas brutas, COGS vía `inventory_movement_costs`, utilidad bruta, entradas/salidas por tipo (`coalesce(outflow_kind, movement_type)`), compras, CxC/CxP y saldo electrónico.
+- `AccountingPage` en Tienda; `sales_statistics` + `StatisticsPage` (rankings, series y resúmenes de venta).
+
+## Finanzas Familia / Personal
+
+- Núcleo compartido `finance_accounts`, `finance_categories`, `finance_movements`, `finance_budgets`, `finance_goals`, `finance_obligations` (workspace-scoped, RLS, saldos por cuenta).
+- `FinanceNav` con menú lateral completo en ambos espacios: resumen, cuentas, movimientos, presupuestos, metas, obligaciones, transferencias, simulaciones, respaldos y diagnóstico.
+- `register_inter_space_transfer` mueve dinero Tienda ↔ Familia/Personal; el efectivo comercial se actualiza aunque la jornada esté cerrada (`add_cash_movement` fuera de jornada).
+- `finance_simulations` + `run_finance_simulation`: plan de ahorro, remuneración desde utilidad de tienda, reducción de gastos.
+- Las pantallas provisionales fueron sustituidas por módulos operativos reales.
+
+## Entorno de pruebas, respaldos y diagnóstico
+
+- `workspaces.is_test` + `create_test_workspace` / `reset_test_workspace` (borrado completo por módulo, solo en espacios de prueba; guardas `is_test`).
+- `workspace_backups`: `create_workspace_backup` archiva snapshot JSON de todas las tablas del espacio; lista, descarga (`get_workspace_backup`) y eliminación. Restauración pendiente (destructiva, requiere mapeo de dependencias).
+- `get_workspace_diagnostics`: pendientes (CxC, CxP, pedidos, recargas, obligaciones), jornadas/turnos abiertos, sin stock, respaldos — visible en los tres espacios.
+- PWA básica: `manifest.webmanifest`, icono SVG, `theme-color`.
+
 ## Pendientes conocidos
 
 - Integración automática con la operadora (la confirmación hoy es manual vía `recharge_operations`).
 - Las devoluciones de líneas de recarga no reponen el saldo electrónico (decisión deliberada; recuperación solo con confirmación del proveedor vía ajuste auditado).
 - Fondo electrónico compartido entre compañías y multi-proveedor: pendiente.
-- Fases 4–13 del plan maestro (Distribuidores, Contabilidad, Estadísticas, Familia, Personal, transferencias entre espacios, simulaciones, respaldos, entorno de pruebas, despliegue): pendientes; ver `docs/REQUIREMENTS_TRACEABILITY.md`.
+- Restauración de respaldos (destructiva; exportación/lista/descarga/borrado operativos).
+- Importación CSV, precios masivos, fusión de duplicados, conteo físico asistido: pendientes.
+- Despliegue productivo y pruebas autenticadas multiusuario: pendientes; ver `docs/REQUIREMENTS_TRACEABILITY.md`.
 - Aplicar las migraciones pendientes listadas arriba en Supabase.
 
 ## Verificación
 
 - Migraciones probadas en PostgreSQL 16 real (cadena completa + escenarios integrados de jornada, grano y recarga).
 - `npm run typecheck`, `npm run test -- --run` (35 tests), `npm run build` — todos limpios.
+- RPCs de fases 4–15 verificados en PostgreSQL 16 real (compra con deuda y abono, pedido→recepción, resumen contable, finanzas, transferencias, simulaciones, reset de prueba, respaldo, diagnóstico).

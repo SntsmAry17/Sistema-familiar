@@ -58,15 +58,15 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §18–19 | Fondo electrónico compartido entre compañías / multi-proveedor, comisiones | PENDIENTE |
 | §20–21 | Integración automática con operadora (hoy: confirmación manual) | PENDIENTE (bloqueado por API externa) |
 | §23 | Asignación de abonos a líneas concretas de la venta | PENDIENTE |
-| §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PENDIENTE (AgendaPage es informativa) |
-| §39–48 | Fase 5 Contabilidad y control financiero | PENDIENTE |
-| §49–57 | Fase 6 Estadísticas y exportaciones | PENDIENTE |
-| §58–68 | Fase 7 Espacio Familia | PENDIENTE (`FamilyPage` placeholder) |
-| §69–77 | Fase 8 Espacio Personal | PENDIENTE (`PersonalPage` placeholder) |
-| §78–87 | Fase 9 Transferencias entre espacios | PENDIENTE (salidas clasificadas `family_expense`/`personal_expense` existen, sin espacio receptor) |
-| §88–94 | Fase 10 Simulaciones | PENDIENTE |
-| §95–102 | Fase 11 Respaldos/archivado/adjuntos | PENDIENTE (doc de estrategia existe) |
-| §103–113 | Fase 12 Configuración central, navegación final, preferencias | PARCIAL (configuración dispersa; navegación actual válida) |
+| §24–38 | Fase 4 Distribuidores/compras/CxP/pedidos/agenda comercial | PEND-SUPABASE — migraciones `20261220`/`20261221` + páginas verificadas en PG |
+| §39–48 | Fase 5 Contabilidad y control financiero | PEND-SUPABASE — `get_accounting_summary` + `AccountingPage` verificados en PG |
+| §49–57 | Fase 6 Estadísticas y exportaciones | PEND-SUPABASE — estadísticas OK en PG; exportaciones/PDF pendientes |
+| §58–68 | Fase 7 Espacio Familia | PEND-SUPABASE — núcleo `finance_*` + menú lateral + páginas verificados en PG |
+| §69–77 | Fase 8 Espacio Personal | PEND-SUPABASE — mismo núcleo `finance_*`, aislado por workspace |
+| §78–87 | Fase 9 Transferencias entre espacios | PEND-SUPABASE — `register_inter_space_transfer` verificada en ambos sentidos en PG |
+| §88–94 | Fase 10 Simulaciones | PEND-SUPABASE — `run_finance_simulation` (ahorro, remuneración, reducción) verificada en PG |
+| §95–102 | Fase 11 Respaldos/archivado/adjuntos | PARCIAL — exportación/lista/descarga/borrado JSON OK en PG; restauración y adjuntos pendientes |
+| §103–113 | Fase 12 Configuración central, navegación final, preferencias | PARCIAL (diagnóstico y respaldos integrados; preferencias visuales pendientes) |
 | §114–120 | RLS/RPC/concurrencia/idempotencia/errores | OK en lo implementado; re-verificar al agregar módulos |
 | §122–128 | Pruebas integradas específicas | Efectivo OK, granos OK, recargas OK, fiado parcial (devolución tras pago parcial: no ejecutada en PG) |
 | §129 | `npm run typecheck/test/build` | OK (35 tests) |
@@ -74,16 +74,16 @@ Convención: "PG real" = probado en contenedor PostgreSQL 16 con la cadena compl
 | §141–146 | Configuración inicial, deudas históricas, importación CSV, precios masivos, duplicados | PENDIENTE |
 | §147–152 | Solicitudes de clientes (existe `product_requests` + agenda básica), conteo físico, correcciones, historial de actividad, resúmenes | PARCIAL (solicitudes existen; resto pendiente) |
 | §153–157 | Atajos, preferencias visuales, estados de carga, aviso de cambios sin guardar | PARCIAL (estados de carga OK; resto pendiente) |
-| §158–165 | Pérdida de conexión (idempotencia + "Comprobar venta" OK), despliegue, PWA | PARCIAL — despliegue PENDIENTE |
-| §166–170 | Costes, estimación, diagnóstico, mantenimiento | PARCIAL (docs existen; panel de diagnóstico pendiente) |
+| §158–165 | Pérdida de conexión (idempotencia + "Comprobar venta" OK), despliegue, PWA | PARCIAL — base PWA (manifest+icono) OK; despliegue productivo pendiente |
+| §166–170 | Costes, estimación, diagnóstico, mantenimiento | PARCIAL — `get_workspace_diagnostics` + página OK en PG; costes/estimación documentados |
 | §171–177 | Separación pruebas/producción, checklist, jornada completa, seguridad multiusuario, documentación producción | PARCIAL — `docs/` actualizados; pruebas autenticadas pendientes |
-| §182–193 | Entorno de pruebas aislado + reinicio seguro | PENDIENTE (alto costo; no iniciado) |
+| §182–193 | Entorno de pruebas aislado + reinicio seguro | PEND-SUPABASE — `is_test` + create/reset verificados en PG (reset no toca datos reales) |
 | §194–232 | Arquitectura de navegación final, acciones contextuales, sincronización entre dispositivos | PARCIAL (estructura actual coherente; refinamientos pendientes) |
 
 ## Pruebas que el propietario debe ejecutar en Supabase real
 
-1. Aplicar en orden: `20261215000000_mandatory_pos_tiles.sql`, `20261216000000_shared_store_cash.sql`, `20261217000000_grain_open_stock.sql`, `20261218000000_recharge_ebalance.sql`, `20261219000000_recharge_package_consumption.sql`.
-2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 5).
+1. Aplicar en orden (16 migraciones): `20261215` mandatory_pos_tiles, `20261216` shared_store_cash, `20261217` grain_open_stock, `20261218` recharge_ebalance, `20261219` recharge_package_consumption, `20261220` suppliers_purchases, `20261221` supplier_orders, `20261222` accounting, `20261223` sales_statistics, `20261224` finance_core, `20261225` inter_space_transfers, `20261226` finance_simulations, `20261227` test_environment, `20261228` shared_cash_reuse, `20261229` workspace_backups, `20261230` diagnostics.
+2. Verificar: `select count(*) from recharge_ebalances`, `select proname from pg_proc where proname in ('open_cash_day','open_virtual_shift','open_product_package','register_ebalance_movement','set_recharge_operation_status')` (deben existir las 15, incluyendo `register_purchase`, `receive_supplier_order`, `get_accounting_summary`, `register_inter_space_transfer`, `run_finance_simulation`, `reset_test_workspace`, `create_workspace_backup`, `get_workspace_diagnostics`).
 3. Jornada completa con usuario real (§173): apertura con saldo anterior, dos turnos, ventas, devolución, cierre, venta rápida, reapertura.
 4. Roles: intentar `register_ebalance_movement` con `store_cashier` (debe fallar), vender con cajero (debe pasar).
 5. Recarga real: comprar saldo, vender denominación y paquete con `ebalance_amount`, confirmar operación, verificar saldo.
