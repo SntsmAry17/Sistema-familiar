@@ -93,3 +93,10 @@ Verificación posterior: `docs/REQUIREMENTS_TRACEABILITY.md`, sección
 - Revisión de costes: Supabase free tier + hosting gratuito.
 - Invitar a los integrantes del hogar con sus roles (`household_memberships`,
   `workspace_memberships`).
+
+
+---
+
+# ENTREGA FASE 16
+
+La lista completa y ordenada de instrucciones para el propietario (respaldo, proyecto Supabase, 38 migraciones con verificación, autenticación y correo, Edge Function de invitaciones, hosting, verificación post-despliegue, datos iniciales y operación continua) está consolidada en **docs/DEPLOYMENT_RUNBOOK.md**. El manual de usuario final está en **docs/USER_GUIDE.md**.

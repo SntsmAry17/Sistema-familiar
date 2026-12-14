@@ -102,6 +102,10 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - `get_finance_summary` incluye `store_contributions` (aportaciones Tienda→Familia del periodo) y `get_family_store_consumption` lista el consumo familiar de mercancía valorado al coste conocido (sin venta ficticia ni salida monetaria); tarjetas dedicadas en el inicio familiar junto a acciones rápidas.
 - Categorías de gasto/ingreso sembradas en los espacios familiares y personales existentes (Alimentación, Vivienda, Servicios, Educación, Transporte, Salud, Compras, Otros; Salario, Aportación de tienda/integrante, Ingreso externo, Otros ingresos).
 
+## Datos iniciales y deudas históricas
+
+- `register_historical_debt`: cuentas por cobrar/pagar existentes antes de adoptar el sistema — `sale_id`/`purchase_id` nulos, `is_opening_balance=true`, sin movimientos de inventario ni operaciones ficticias. Saldos iniciales de efectivo, inventario y saldo electrónico se declaran con los flujos existentes (creación de cuenta, entrada manual, reposición).
+
 ## Interfaz y navegación (revisión Fase 14)
 
 - **Tienda**: Inicio prioriza jornada/efectivo/fondos/cajas/acciones; Inventario es el catálogo con fichas internas; Caja y fondos agrupa efectivo general, jornada, cajas virtuales y fondos con acciones según estado; Ventas = Historial + Cuentas por cobrar (devoluciones y abonos dentro del detalle); Compras agrupa proveedores/pedidos/compras/CXP; Contabilidad y Estadísticas con pestañas y selector de periodo; Configuración con categorías-unidades, tarjetas, respaldos, diagnóstico, usuarios y accesos.
@@ -129,6 +133,10 @@ Documento de referencia única tras la consolidación de efectivo, jornada comer
 - Desactivación por `membership_status`/`profiles.status` bloquea operaciones conservando historial (todos los chequeos de permisos exigen `status='active'`).
 - Auth: login, recuperación y restablecimiento de contraseña (Supabase Auth), perfil con espacios y cierre de sesión. Invitación por correo = Edge Function pendiente (§1b de OWNER_FINAL_ACTIONS).
 - `AdminUsersPage` en Tienda → Configuración → Usuarios y accesos.
+
+## Datos iniciales y deudas históricas
+
+- `register_historical_debt`: cuentas por cobrar/pagar existentes antes de adoptar el sistema — `sale_id`/`purchase_id` nulos, `is_opening_balance=true`, sin movimientos de inventario ni operaciones ficticias. Saldos iniciales de efectivo, inventario y saldo electrónico se declaran con los flujos existentes (creación de cuenta, entrada manual, reposición).
 
 ## Interfaz y navegación (revisión Fase 14)
 
